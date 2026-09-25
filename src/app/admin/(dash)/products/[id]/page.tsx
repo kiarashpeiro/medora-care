@@ -4,6 +4,7 @@ import { saveProductAction, addVariantAction, deleteVariantAction, addProductIma
 import Link from "next/link";
 import { safeJson } from "@/lib/shipping";
 import { ProductForm, type ProductData } from "./ProductForm";
+import { ImageUploader } from "./ImageUploader";
 
 export default async function ProductEditor({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -109,12 +110,14 @@ export default async function ProductEditor({ params }: { params: Promise<{ id: 
             </div>
             <form action={addProductImageAction} className="flex flex-wrap items-end gap-2">
               <input type="hidden" name="productId" value={product!.id} />
-              <div><label className="label">آدرس تصویر</label><input name="url" required placeholder="/uploads/... یا https://" className="input !w-72" dir="ltr" /></div>
+              <div><label className="label">آدرس تصویر</label><input name="url" required placeholder="/media/... یا https://" className="input !w-72" dir="ltr" /></div>
               <div><label className="label">متن جایگزین (alt)</label><input name="alt" className="input !w-48" /></div>
               <div><label className="label">ترتیب</label><input name="sortOrder" type="number" defaultValue={0} className="input !w-20" /></div>
               <button className="btn-primary !py-2 !text-sm">افزودن تصویر</button>
             </form>
-            <p className="mt-2 text-xs text-muted">برای آپلود فایل از بخش «رسانه‌ها» یا آدرس تصویر استفاده کنید. فایل‌ها با نام امن و اعتبارسنجی نوع ذخیره می‌شوند.</p>
+            <div className="mt-3 border-t border-borderc pt-3">
+              <ImageUploader productId={product!.id} />
+            </div>
           </section>
         </>
       )}

@@ -10,6 +10,7 @@ dist
 .DS_Store
 /public/uploads
 /backups
+/data
 /dev-emails
 /dev-sms
 

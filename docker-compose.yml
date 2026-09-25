@@ -1,0 +1,65 @@
+# Medora Care — app + PostgreSQL
+#
+# Usage:
+#   docker compose up -d --build          # start (first run builds + migrates + seeds)
+#   docker compose logs -f app            # follow logs
+#   docker compose down                   # stop (data persists in the pgdata volume)
+#
+# Set secrets in a .env file next to this file (see .env.example) — never commit them.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-medora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-medora}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-medora} -d ${POSTGRES_DB:-medora}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-medora}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-medora}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env}
+      SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY:-}
+      # Initial admin (seed runs once; change the password from the admin panel)
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@medora.local}
+      ADMIN_PHONE: ${ADMIN_PHONE:-09120000000}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      # Integrations — configure here or later via the admin panel
+      SMS_PROVIDER: ${SMS_PROVIDER:-dev}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-sandbox}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - uploads:/app/public/uploads
+      - backups:/app/backups
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+volumes:
+  pgdata:
+  uploads:
+  backups:

@@ -1,0 +1,17 @@
+{
+  "name": "Medora Care",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:22",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Medora Care app", "onAutoForward": "openBrowser" }
+  },
+  "postCreateCommand": "npm install && npx prisma db push && npm run db:seed",
+  "customizations": {
+    "vscode": {
+      "extensions": ["dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "Prisma.prisma"]
+    }
+  }
+}

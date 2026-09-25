@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import "@fontsource/vazirmatn/400.css";
+import "@fontsource/vazirmatn/700.css";
+import "./globals.css";
+import { getSettings, storeName } from "@/lib/settings";
+import { themeCss } from "@/lib/theme";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const name = await storeName();
+  const s = await getSettings();
+  return {
+    title: { default: (s["seo.defaultTitle"] as string) || name, template: `%s | ${name}` },
+    description: s["seo.defaultDescription"] as string,
+    icons: (s["theme.favicon"] as string) || undefined,
+  };
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const s = await getSettings();
+  const locale = (s["general.defaultLanguage"] as string) || "fa";
+  const dir = locale === "fa" ? "rtl" : "ltr";
+  const css = await themeCss();
+  return (
+    <html lang={locale} dir={dir}>
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: css }} />
+      </head>
+      <body className="bg-background text-foreground font-sans min-h-screen flex flex-col">
+        {children}
+      </body>
+    </html>
+  );
+}

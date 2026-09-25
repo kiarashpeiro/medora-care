@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --c-primary: 12 108 116;
+  --font-body: "Vazirmatn", Tahoma, sans-serif;
+  --font-heading: "Vazirmatn", Tahoma, sans-serif;
+  --radius-btn: 12px;
+  --radius-card: 16px;
+  --radius-input: 10px;
+  --shadow-card: 0 1px 3px rgba(0,0,0,.08);
+}
+
+@layer base {
+  body { font-size: 15px; }
+  h1, h2, h3, h4 { font-family: var(--font-heading), Tahoma, sans-serif; }
+  a { @apply transition-colors; }
+  :focus-visible { outline: 2px solid rgb(var(--c-primary)); outline-offset: 2px; }
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-btn px-5 py-2.5 text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
+  .btn-primary { @apply btn bg-primary text-white hover:bg-primary-dark; }
+  .btn-outline { @apply btn border border-primary text-primary hover:bg-primary/5; }
+  .btn-danger { @apply btn bg-danger text-white hover:opacity-90; }
+  .input { @apply w-full rounded-input border border-borderc bg-surface px-3 py-2.5 text-sm focus:border-primary focus:outline-none; }
+  .label { @apply mb-1 block text-sm font-medium text-foreground; }
+  .card { @apply rounded-card border border-borderc bg-surface shadow-card; }
+  .container-site { @apply mx-auto w-full px-4; }
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
+}
+
+/* Persian digits for numeric display fields rendered by utilities */
+.persian-nums { font-variant-numeric: normal; }
+
+/* Icon/text feature grid: 2 columns on mobile, admin-configured count on md+ */
+.icon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 768px) {
+  .icon-grid { grid-template-columns: repeat(var(--icon-cols, 4), minmax(0, 1fr)); }
+}

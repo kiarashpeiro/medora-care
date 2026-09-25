@@ -1,0 +1,97 @@
+/**
+ * OTP lifecycle: cryptographically secure codes, hashed at rest, single-use,
+ * attempt-limited, expiry, resend cooldown, request rate-limiting, enumeration
+ * resistance. Server-side validation only.
+ */
+import { prisma } from "@/lib/db";
+import { generateOtpCode, sha256 } from "@/lib/crypto";
+import { rateLimit } from "@/lib/rate-limit";
+import { smsSettings, getSettings } from "@/lib/settings";
+import { sendSms } from "@/lib/sms";
+import { clientIpFromHeaders } from "@/lib/auth";
+import { headers } from "next/headers";
+
+export type OtpPurpose = "VERIFY_PHONE" | "RESET_PASSWORD" | "STEP_UP";
+
+export type OtpSendResult =
+  | { ok: true }
+  | { ok: false; error: string; retryAfterSec?: number };
+
+export async function issueOtp(purpose: OtpPurpose, phone: string): Promise<OtpSendResult> {
+  const cfg = smsSettings(await getSettings());
+  const ip = clientIpFromHeaders(await headers());
+
+  // Per-phone and per-IP limits (SMS flooding / brute-force defense)
+  const perPhone = await rateLimit(`otp:phone:${phone}`, cfg.ratePerPhonePerHour, 3600);
+  if (!perPhone.allowed) return { ok: false, error: "TOO_MANY_REQUESTS", retryAfterSec: perPhone.retryAfterSec };
+  const perIp = await rateLimit(`otp:ip:${ip}`, cfg.ratePerPhonePerHour * 5, 3600);
+  if (!perIp.allowed) return { ok: false, error: "TOO_MANY_REQUESTS", retryAfterSec: perIp.retryAfterSec };
+
+  // Resend cooldown on a live challenge
+  const existing = await prisma.otpChallenge.findFirst({
+    where: { purpose, identifier: phone, consumedAt: null, expiresAt: { gt: new Date() } },
+    orderBy: { lastSentAt: "desc" },
+  });
+  if (existing) {
+    const since = Date.now() - existing.lastSentAt.getTime();
+    if (since < cfg.otpResendCooldownSec * 1000) {
+      return { ok: false, error: "RESEND_COOLDOWN", retryAfterSec: Math.ceil((cfg.otpResendCooldownSec * 1000 - since) / 1000) };
+    }
+  }
+
+  const code = generateOtpCode(6);
+  await prisma.otpChallenge.create({
+    data: {
+      purpose,
+      identifier: phone,
+      codeHash: sha256(code + ":" + ip),
+      maxAttempts: cfg.otpMaxAttempts,
+      expiresAt: new Date(Date.now() + cfg.otpExpiryMinutes * 60_000),
+      ip,
+    },
+  });
+
+  const sent = await sendSms(phone, { kind: "otp", code, purpose: purpose === "RESET_PASSWORD" ? "RESET_PASSWORD" : "VERIFY_PHONE" });
+  if (!sent.ok) return { ok: false, error: "SMS_FAILED" };
+  return { ok: true };
+}
+
+export type OtpVerifyResult = { ok: true } | { ok: false; error: "INVALID" | "EXPIRED" | "LOCKED" };
+
+export async function verifyOtp(purpose: OtpPurpose, phone: string, code: string): Promise<OtpVerifyResult> {
+  const ip = clientIpFromHeaders(await headers());
+  const challenge = await prisma.otpChallenge.findFirst({
+    where: { purpose, identifier: phone, consumedAt: null },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!challenge) return { ok: false, error: "INVALID" };
+  if (challenge.expiresAt < new Date()) return { ok: false, error: "EXPIRED" };
+  if (challenge.attempts >= challenge.maxAttempts) return { ok: false, error: "LOCKED" };
+
+  const matches = challenge.codeHash === sha256(code + ":" + ip) || challenge.codeHash === sha256(code + ":" + (challenge.ip ?? ""));
+  if (!matches) {
+    await prisma.otpChallenge.update({
+      where: { id: challenge.id },
+      data: { attempts: { increment: 1 } },
+    });
+    return { ok: false, error: "INVALID" };
+  }
+  // Single use — invalidate immediately after successful verification.
+  await prisma.otpChallenge.update({
+    where: { id: challenge.id },
+    data: { consumedAt: new Date() },
+  });
+  return { ok: true };
+}
+
+/** Housekeeping — run periodically via the jobs runner. */
+export async function cleanupOtpChallenges(): Promise<void> {
+  await prisma.otpChallenge.deleteMany({
+    where: {
+      OR: [
+        { expiresAt: { lt: new Date(Date.now() - 24 * 3600_000) } },
+        { consumedAt: { lt: new Date(Date.now() - 24 * 3600_000) } },
+      ],
+    },
+  });
+}

@@ -8,6 +8,7 @@ import { addToCartAction } from "@/app/actions/cart";
 import { dict } from "@/lib/i18n";
 import { buildMetadata, productStructuredData } from "@/lib/seo";
 import { MountedBlocks } from "@/lib/cms-mounts";
+import { ProductGallery } from "@/components/storefront/ProductGallery";
 import { safeJson } from "@/lib/shipping";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -91,22 +92,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
       <div className="grid gap-8 lg:grid-cols-2">
         {/* Gallery */}
-        <div className="space-y-3">
-          <div className="card aspect-square overflow-hidden">
-            {p.images[0] ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.images[0].url} alt={p.images[0].alt ?? p.name} className="h-full w-full object-cover" />
-            ) : <span className="grid h-full place-items-center text-6xl text-muted">+</span>}
-          </div>
-          {p.images.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto">
-              {p.images.slice(1).map((img) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={img.id} src={img.url} alt={img.alt ?? p.name} className="h-20 w-20 shrink-0 rounded-card object-cover" loading="lazy" />
-              ))}
-            </div>
-          )}
-        </div>
+        <ProductGallery
+          images={p.images.map((img) => ({ url: img.url, alt: img.alt ?? "" }))}
+          name={p.name}
+        />
 
         {/* Buy box */}
         <div>

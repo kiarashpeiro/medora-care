@@ -18,3 +18,4 @@ dist
 prisma/dev.db
 prisma/dev.db-journal
 *.tsbuildinfo
+codespace.env

@@ -1,0 +1,116 @@
+"use client";
+
+/**
+ * Floating OTP login modal (rendered once in the storefront layout → present
+ * on every page). Flow: خوش آمدید + phone → OTP via SMS → same box switches
+ * to the one-time-code entry → correct code signs the customer into the ONE
+ * account for that phone (created on first use); wrong code → "کد تایید
+ * اشتباه است". Opens from any trigger via window event "medora:open-login".
+ */
+import { useEffect, useRef, useState, useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { requestLoginOtpAction, verifyLoginOtpAction, resendLoginOtpAction } from "@/app/actions/auth";
+
+type Step = "phone" | "otp";
+
+export function OtpLoginModal() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<Step>("phone");
+  const [phone, setPhone] = useState("");
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const openIt = () => { setStep("phone"); setOpen(true); };
+    window.addEventListener("medora:open-login", openIt);
+    return () => window.removeEventListener("medora:open-login", openIt);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  // Signed in → close and refresh so server components pick up the session.
+  const [verifyState, verifyAction, verifyPending] = useActionState(async (prev: unknown, fd: FormData) => {
+    const res = await verifyLoginOtpAction(null, fd);
+    if (res.success) { setOpen(false); router.refresh(); }
+    return res;
+  }, null);
+  const [reqState, reqAction, reqPending] = useActionState(async (prev: unknown, fd: FormData) => {
+    const res = await requestLoginOtpAction(null, fd);
+    if (res.pendingVerify && res.phone) { setPhone(res.phone); setStep("otp"); }
+    return res;
+  }, null);
+  const [resendState, resendAction, resendPending] = useActionState(async (prev: unknown, fd: FormData) => {
+    return resendLoginOtpAction(null, fd);
+  }, null);
+
+  if (!open) return null;
+  const err = (verifyState?.error || resendState?.error) ?? (step === "phone" ? reqState?.error : undefined);
+  const ok = step === "otp" ? (resendState?.success ?? reqState?.success) : undefined;
+
+  return (
+    <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+      <div ref={boxRef} role="dialog" aria-modal="true" aria-label="ورود و ثبت‌نام"
+        className="w-full max-w-sm rounded-card bg-surface p-6 shadow-xl">
+        <div className="mb-4 flex items-start justify-between">
+          <div>
+            <h2 className="font-heading text-lg font-bold text-primary">خوش آمدید 👋</h2>
+            {step === "phone"
+              ? <p className="mt-1 text-xs text-muted">برای ورود یا ثبت‌نام، شماره موبایل خود را وارد کنید</p>
+              : <p className="mt-1 text-xs text-muted">کد تایید به شماره <b dir="ltr">{phone}</b> پیامک شد</p>}
+          </div>
+          <button onClick={() => setOpen(false)} aria-label="بستن" className="rounded-btn p-1 text-muted hover:text-danger">✕</button>
+        </div>
+
+        {step === "phone" ? (
+          <form action={reqAction} className="space-y-3">
+            <div>
+              <label className="label" htmlFor="login-phone">شماره موبایل</label>
+              <input id="login-phone" name="phone" inputMode="tel" autoComplete="tel" required dir="ltr"
+                placeholder="09xxxxxxxxx" className="input" />
+            </div>
+            {err && <p role="alert" className="text-xs text-danger">{err}</p>}
+            <button type="submit" disabled={reqPending} className="btn-primary w-full !py-2.5 disabled:opacity-60">
+              {reqPending ? "در حال ارسال…" : "دریافت کد تایید"}
+            </button>
+            <p className="text-center text-[11px] text-muted">با ورود، <a href="/p/terms" className="text-primary hover:underline">قوانین</a> را می‌پذیرید</p>
+          </form>
+        ) : (
+          <div className="space-y-3">
+            <form action={verifyAction} className="space-y-3">
+              <input type="hidden" name="phone" value={phone} />
+              <div>
+                <label className="label" htmlFor="login-code">کد تایید یکبار مصرف</label>
+                <input id="login-code" name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6}
+                  dir="ltr" placeholder="------" className="input text-center tracking-[0.4em]" />
+              </div>
+              {err && <p role="alert" className="text-xs text-danger">{err}</p>}
+              {ok && !err && <p role="status" className="text-xs text-success">{ok}</p>}
+              <button type="submit" disabled={verifyPending} className="btn-primary w-full !py-2.5 disabled:opacity-60">
+                {verifyPending ? "در حال بررسی…" : "ورود"}
+              </button>
+            </form>
+            <form action={resendAction}>
+              <input type="hidden" name="phone" value={phone} />
+              <button type="submit" disabled={resendPending} className="w-full text-center text-xs text-muted hover:text-primary">
+                {resendPending ? "در حال ارسال…" : "ارسال مجدد کد"}
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Small client button that opens the floating modal (used in the header). */
+export function LoginModalTrigger({ label }: { label: string }) {
+  return (
+    <button onClick={() => window.dispatchEvent(new CustomEvent("medora:open-login"))}
+      className="btn-primary !px-4 !py-1.5">{label}</button>
+  );
+}

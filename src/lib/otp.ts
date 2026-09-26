@@ -11,7 +11,7 @@ import { sendSms } from "@/lib/sms";
 import { clientIpFromHeaders } from "@/lib/auth";
 import { headers } from "next/headers";
 
-export type OtpPurpose = "VERIFY_PHONE" | "RESET_PASSWORD" | "STEP_UP";
+export type OtpPurpose = "VERIFY_PHONE" | "RESET_PASSWORD" | "STEP_UP" | "LOGIN";
 
 export type OtpSendResult =
   | { ok: true }

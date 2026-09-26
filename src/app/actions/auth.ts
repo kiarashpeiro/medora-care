@@ -90,6 +90,62 @@ export async function resendOtpAction(_prev: ActionState | null, formData: FormD
   return { success: "کد جدید ارسال شد", pendingVerify: true, phone };
 }
 
+/** Floating login modal — step 1: send an OTP to the phone (no account changes yet). */
+export async function requestLoginOtpAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const phone = normalizeIranMobile(String(formData.get("phone") ?? ""));
+  if (!phone) return { error: "شماره موبایل معتبر وارد کنید" };
+  const res = await issueOtp("LOGIN", phone);
+  if (!res.ok) {
+    if (res.error === "RESEND_COOLDOWN") return { error: `کد قبلی هنوز معتبر است؛ لطفاً ${res.retryAfterSec} ثانیه صبر کنید`, pendingVerify: true, phone };
+    if (res.error === "TOO_MANY_REQUESTS") return { error: "تلاش‌های زیاد؛ لطفاً بعداً تلاش کنید" };
+    return { error: "ارسال پیامک ممکن نشد؛ بعداً تلاش کنید" };
+  }
+  return { success: "کد تایید پیامک شد", pendingVerify: true, phone };
+}
+
+/** Step 2: verify the code. One account per phone (User.phone @unique): the
+ *  returning customer signs into the SAME account; a new one is created only
+ *  if no account exists for this number. Wrong code → "کد تایید اشتباه است". */
+export async function verifyLoginOtpAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const phone = normalizeIranMobile(String(formData.get("phone") ?? ""));
+  const code = String(formData.get("code") ?? "").trim();
+  if (!phone) return { error: "شماره نامعتبر", pendingVerify: true, phone: phone ?? undefined };
+  const { ip, userAgent } = await ipUa();
+  const res = await verifyOtp("LOGIN", phone, code);
+  if (!res.ok) {
+    if (res.error === "LOCKED") return { error: "تلاش‌های ناموفق زیاد؛ بعداً تلاش کنید", pendingVerify: true, phone };
+    return { error: "کد تایید اشتباه است", pendingVerify: true, phone };
+  }
+  const existing = await prisma.user.findUnique({ where: { phone } });
+  let user = existing;
+  if (!user) {
+    try {
+      // Passwordless account: unguessable random hash so password login stays impossible.
+      user = await prisma.user.create({
+        data: { phone, isPhoneVerified: true, passwordHash: await hashPassword(generateToken(32)) },
+      });
+    } catch {
+      // Concurrent create lost the unique race — reuse the winner's account.
+      user = await prisma.user.findUnique({ where: { phone } });
+    }
+  }
+  if (!user || !user.isActive) return { error: "ورود ممکن نیست؛ با پشتیبانی تماس بگیرید", pendingVerify: true, phone };
+  // Past guest orders placed with this phone belong to this account.
+  await prisma.order.updateMany({ where: { customerPhone: phone, userId: null }, data: { userId: user.id } });
+  await createSession(user.id, "customer");
+  await audit({ actorId: user.id, actorLabel: phone, action: "customer.login_otp", ip, userAgent });
+  return { success: "خوش آمدید", phone };
+}
+
+/** Resend for the floating login modal (LOGIN purpose). */
+export async function resendLoginOtpAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const phone = normalizeIranMobile(String(formData.get("phone") ?? ""));
+  if (!phone) return { error: "شماره نامعتبر", pendingVerify: true, phone: phone ?? undefined };
+  const res = await issueOtp("LOGIN", phone);
+  if (!res.ok) return { error: res.error === "RESEND_COOLDOWN" ? `لطفاً ${res.retryAfterSec} ثانیه صبر کنید` : "ارسال مجدد ممکن نیست", pendingVerify: true, phone };
+  return { success: "کد جدید پیامک شد", pendingVerify: true, phone };
+}
+
 /** Login with password. Step-up OTP only when risk engine requires. */
 export async function loginAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
   const s = await getSettings();

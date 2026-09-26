@@ -5,6 +5,7 @@ import { getCartLinesForUser } from "@/lib/cart";
 import { getSessionUser } from "@/lib/auth";
 import { dict } from "@/lib/i18n";
 import { logoutAction } from "@/app/actions/auth";
+import { LoginModalTrigger } from "./OtpLoginModal";
 
 export async function Header() {
   const s = await getSettings();
@@ -54,7 +55,7 @@ export async function Header() {
               <form action={logoutAction}><button className="text-xs text-muted hover:text-danger">{t.logout}</button></form>
             </div>
           ) : (
-            <Link href="/login" className="btn-primary !px-4 !py-1.5">{t.login}</Link>
+            <LoginModalTrigger label={t.login} />
           )}
         </div>
       </div>

@@ -5,17 +5,16 @@ import { availabilityFor, searchProducts } from "@/lib/catalog";
 import { ProductCardAsync } from "@/components/storefront/ProductCard";
 import { buildMetadata } from "@/lib/seo";
 import { MountedBlocks } from "@/lib/cms-mounts";
+import { decodedSlugParam } from "@/lib/slug";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const cat = await prisma.category.findUnique({ where: { slug } });
+  const cat = await prisma.category.findUnique({ where: { slug: await decodedSlugParam(params) } });
   if (!cat) return {};
   return buildMetadata({ title: cat.seoTitle ?? cat.name, description: cat.seoDescription ?? cat.description });
 }
 
 export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const cat = await prisma.category.findUnique({ where: { slug } });
+  const cat = await prisma.category.findUnique({ where: { slug: await decodedSlugParam(params) } });
   if (!cat || !cat.isActive) notFound();
 
   const { products } = await searchProducts({ categoryId: cat.id, perPage: 24 });

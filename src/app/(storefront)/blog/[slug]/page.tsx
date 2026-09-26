@@ -2,18 +2,17 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { buildMetadata } from "@/lib/seo";
+import { decodedSlugParam } from "@/lib/slug";
 import DOMPurify from "isomorphic-dompurify";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const post = await prisma.blogPost.findUnique({ where: { slug } });
+  const post = await prisma.blogPost.findUnique({ where: { slug: await decodedSlugParam(params) } });
   if (!post) return {};
   return buildMetadata({ title: post.seoTitle ?? post.title, description: post.seoDescription ?? post.excerpt });
 }
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const post = await prisma.blogPost.findUnique({ where: { slug } });
+  const post = await prisma.blogPost.findUnique({ where: { slug: await decodedSlugParam(params) } });
   if (!post || post.status !== "PUBLISHED" || (post.publishAt && post.publishAt > new Date())) notFound();
 
   const related = await prisma.blogPost.findMany({

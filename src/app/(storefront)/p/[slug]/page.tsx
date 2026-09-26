@@ -5,17 +5,17 @@ import { buildMetadata } from "@/lib/seo";
 import { safeJson } from "@/lib/shipping";
 import { getSettings } from "@/lib/settings";
 import { pageThemeFor, pageThemeCss } from "@/lib/page-theme";
+import { decodedSlugParam } from "@/lib/slug";
 import type { Block } from "@/lib/blocks";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const page = await prisma.cmsPage.findUnique({ where: { slug } });
+  const page = await prisma.cmsPage.findUnique({ where: { slug: await decodedSlugParam(params) } });
   if (!page) return {};
   return buildMetadata({ title: page.seoTitle ?? page.title, description: page.seoDescription });
 }
 
 export default async function CmsPageView({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+  const slug = await decodedSlugParam(params);
   const page = await prisma.cmsPage.findUnique({ where: { slug } });
   if (!page || page.status !== "PUBLISHED") notFound();
   const blocks = safeJson<Block[]>(page.publishedBlocks ?? page.draftBlocks, []);

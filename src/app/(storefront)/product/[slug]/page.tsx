@@ -9,19 +9,18 @@ import { dict } from "@/lib/i18n";
 import { buildMetadata, productStructuredData } from "@/lib/seo";
 import { MountedBlocks } from "@/lib/cms-mounts";
 import { ProductGallery } from "@/components/storefront/ProductGallery";
+import { decodedSlugParam as productSlugFromParams } from "@/lib/slug";
 import { safeJson } from "@/lib/shipping";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const p = await prisma.product.findUnique({ where: { slug } });
+  const p = await prisma.product.findUnique({ where: { slug: await productSlugFromParams(params) } });
   if (!p) return {};
   return buildMetadata({ title: p.seoTitle ?? p.name, description: p.seoDescription ?? p.shortDescription });
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
   const p = await prisma.product.findUnique({
-    where: { slug },
+    where: { slug: await productSlugFromParams(params) },
     include: {
       images: { orderBy: { sortOrder: "asc" } },
       brand: true,

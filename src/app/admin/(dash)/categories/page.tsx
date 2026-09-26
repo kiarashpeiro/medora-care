@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { saveCategoryAction, deleteCategoryAction, saveBrandAction, saveAttributeAction, deleteAttributeAction, saveCustomFieldAction, deleteCustomFieldAction } from "@/app/actions/admin-catalog";
 import { safeJson } from "@/lib/shipping";
+import { Fragment } from "react";
 
 export default async function AdminCategories() {
   const [categories, brands, attributes, customFields] = await Promise.all([
@@ -19,12 +20,39 @@ export default async function AdminCategories() {
           <h2 className="mb-3 font-bold">دسته‌بندی‌ها ({categories.length})</h2>
           <div className="mb-4 space-y-1.5 text-sm">
             {categories.map((c) => (
-              <div key={c.id} className="flex items-center justify-between gap-2 rounded-btn bg-background px-3 py-2">
-                <span>{c.parent ? `↳ ${c.name}` : <b>{c.name}</b>} <span className="text-xs text-muted">({c._count.products} کالا)</span></span>
-                <form action={deleteCategoryAction}>
-                  <input type="hidden" name="id" value={c.id} />
-                  <button className="text-xs text-danger hover:underline">حذف</button>
-                </form>
+              <div key={c.id} className="rounded-btn bg-background px-3 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span>{c.parent ? `↳ ${c.name}` : <b>{c.name}</b>} <span className="text-xs text-muted">({c._count.products} کالا)</span> {!c.isActive && <span className="badge bg-warning/10 text-warning">غیرفعال</span>}</span>
+                  <form action={deleteCategoryAction}>
+                    <input type="hidden" name="id" value={c.id} />
+                    <button className="text-xs text-danger hover:underline">حذف</button>
+                  </form>
+                </div>
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-xs text-primary">✎ ویرایش دسته</summary>
+                  <form action={saveCategoryAction} className="mt-2 grid gap-2 border-t border-borderc pt-2">
+                    <input type="hidden" name="id" value={c.id} />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input name="name" required defaultValue={c.name} placeholder="نام دسته *" className="input" />
+                      <input name="slug" defaultValue={c.slug} placeholder="نامک (خالی = از نام)" className="input" dir="ltr" />
+                    </div>
+                    <select name="parentId" defaultValue={c.parentId ?? ""} className="input">
+                      <option value="">دسته والد (اختیاری)</option>
+                      {categories.filter((p) => !p.parentId && p.id !== c.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                    <input name="image" defaultValue={c.image ?? ""} placeholder="آدرس تصویر" className="input" dir="ltr" />
+                    <textarea name="description" defaultValue={c.description ?? ""} placeholder="توضیح" rows={2} className="input" />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input name="sortOrder" type="number" defaultValue={c.sortOrder} placeholder="ترتیب" className="input" />
+                      <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="isActive" defaultChecked={c.isActive} /> فعال</label>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input name="seoTitle" defaultValue={c.seoTitle ?? ""} placeholder="عنوان سئو" className="input" />
+                      <input name="seoDescription" defaultValue={c.seoDescription ?? ""} placeholder="توضیح سئو" className="input" />
+                    </div>
+                    <button className="btn-primary !py-2 !text-sm">ذخیره تغییرات</button>
+                  </form>
+                </details>
               </div>
             ))}
             {categories.length === 0 && <p className="py-3 text-center text-muted">دسته‌ای ثبت نشده</p>}
@@ -49,7 +77,23 @@ export default async function AdminCategories() {
         <div className="card p-4">
           <h2 className="mb-3 font-bold">برندها ({brands.length})</h2>
           <ul className="mb-4 space-y-1.5 text-sm">
-            {brands.map((b) => <li key={b.id} className="rounded-btn bg-background px-3 py-2">{b.name} <span className="text-xs text-muted" dir="ltr">{b.slug}</span></li>)}
+            {brands.map((b) => (
+              <li key={b.id} className="rounded-btn bg-background px-3 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span>{b.name} <span className="text-xs text-muted" dir="ltr">{b.slug}</span></span>
+                </div>
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-xs text-primary">✎ ویرایش برند</summary>
+                  <form action={saveBrandAction} className="mt-2 grid grid-cols-2 gap-2 border-t border-borderc pt-2">
+                    <input type="hidden" name="id" value={b.id} />
+                    <input name="name" required defaultValue={b.name} placeholder="نام برند *" className="input" />
+                    <input name="slug" defaultValue={b.slug} placeholder="نامک (خالی = از نام)" className="input" dir="ltr" />
+                    <button className="btn-primary !py-2 !text-sm">ذخیره تغییرات</button>
+                  </form>
+                </details>
+              </li>
+            ))}
+            {brands.length === 0 && <li className="py-3 text-center text-muted">برندی ثبت نشده</li>}
           </ul>
           <form action={saveBrandAction} className="flex gap-2 text-sm">
             <input name="name" required placeholder="نام برند *" className="input" />
@@ -64,13 +108,32 @@ export default async function AdminCategories() {
           <thead><tr className="border-b border-borderc text-xs text-muted"><th className="p-2 text-start">نام</th><th className="p-2 text-start">فیلتر</th><th className="p-2 text-start">جستجو</th><th className="p-2 text-start">مقادیر ثبت‌شده</th><th className="p-2"></th></tr></thead>
           <tbody className="divide-y divide-borderc">
             {attributes.map((a) => (
-              <tr key={a.id}>
-                <td className="p-2">{a.name} <span className="text-xs text-muted" dir="ltr">{a.slug}</span></td>
-                <td className="p-2">{a.isFilterable ? "✓" : "—"}</td>
-                <td className="p-2">{a.isSearchable ? "✓" : "—"}</td>
-                <td className="p-2 text-xs text-muted">{safeJson<string[]>(a.choices, []).join("، ") || "—"}</td>
-                <td className="p-2"><form action={deleteAttributeAction}><input type="hidden" name="id" value={a.id} /><button className="text-xs text-danger">حذف</button></form></td>
-              </tr>
+              <Fragment key={a.id}>
+                <tr>
+                  <td className="p-2">{a.name} <span className="text-xs text-muted" dir="ltr">{a.slug}</span></td>
+                  <td className="p-2">{a.isFilterable ? "✓" : "—"}</td>
+                  <td className="p-2">{a.isSearchable ? "✓" : "—"}</td>
+                  <td className="p-2 text-xs text-muted">{safeJson<string[]>(a.choices, []).join("، ") || "—"}</td>
+                  <td className="p-2"><form action={deleteAttributeAction}><input type="hidden" name="id" value={a.id} /><button className="text-xs text-danger">حذف</button></form></td>
+                </tr>
+                <tr>
+                  <td colSpan={5} className="p-0">
+                    <details>
+                      <summary className="cursor-pointer px-2 py-1.5 text-xs text-primary">✎ ویرایش ویژگی</summary>
+                      <form action={saveAttributeAction} className="flex flex-wrap items-end gap-2 border-t border-borderc p-2">
+                        <input type="hidden" name="id" value={a.id} />
+                        <div><label className="label">نام *</label><input name="name" required defaultValue={a.name} className="input !w-40" /></div>
+                        <div><label className="label">نوع</label><select name="fieldType" defaultValue={a.fieldType} className="input !w-28"><option value="text">متن</option><option value="select">انتخابی</option><option value="number">عدد</option></select></div>
+                        <div><label className="label">گزینه‌ها</label><input name="choices" defaultValue={safeJson<string[]>(a.choices, []).join("، ")} placeholder="قرمز، آبی، سبز" className="input !w-52" /></div>
+                        <label className="flex items-center gap-1 pb-2.5 text-xs"><input type="checkbox" name="isFilterable" defaultChecked={a.isFilterable} /> فیلتر</label>
+                        <label className="flex items-center gap-1 pb-2.5 text-xs"><input type="checkbox" name="isSearchable" defaultChecked={a.isSearchable} /> جستجو</label>
+                        <label className="flex items-center gap-1 pb-2.5 text-xs"><input type="checkbox" name="isPublic" defaultChecked={a.isPublic} /> عمومی</label>
+                        <button className="btn-primary !py-2 !text-sm">ذخیره تغییرات</button>
+                      </form>
+                    </details>
+                  </td>
+                </tr>
+              </Fragment>
             ))}
             {attributes.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted">ویژگی‌ای ثبت نشده</td></tr>}
           </tbody>

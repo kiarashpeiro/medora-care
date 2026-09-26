@@ -1,5 +1,6 @@
 /** Configurable order statuses (admin-extensible via settings later). */
 export const DEFAULT_ORDER_STATUSES = [
+  { key: "AWAITING_CONTACT", label: "در انتظار تماس فروشنده", color: "warning" },
   { key: "PENDING_PAYMENT", label: "در انتظار پرداخت", color: "warning" },
   { key: "PAYMENT_FAILED", label: "پرداخت ناموفق", color: "danger" },
   { key: "PAID", label: "پرداخت شده", color: "info" },

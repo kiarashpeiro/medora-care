@@ -31,12 +31,13 @@ export default async function CheckoutPage() {
         methods={quotes.map((q) => ({ id: q.methodId, name: q.methodName, cost: q.cost }))}
         lines={lines.map((l) => ({ name: l.name, variantLabel: l.variantLabel, quantity: l.quantity, unit: l.salePrice ?? l.basePrice, slug: l.slug }))}
         subtotal={subtotal}
-        moneyOpts={{
-          displayUnit: s["currency.displayUnit"] as string, rate: s["currency.displayUnitRate"] as number,
-          symbol: s["currency.symbol"] as string, position: s["currency.symbolPosition"] as string,
-          persianDigits: s["general.persianDigits"] as boolean,
-        }}
-      />
+      moneyOpts={{
+        displayUnit: s["currency.displayUnit"] as string, rate: s["currency.displayUnitRate"] as number,
+        symbol: s["currency.symbol"] as string, position: s["currency.symbolPosition"] as string,
+        persianDigits: s["general.persianDigits"] as boolean,
+      }}
+      manualPayment={String(s["payment.provider"] ?? "sandbox") === "sandbox"}
+    />
       <MountedBlocks route="checkout" position="bottom" />
     </>
   );

@@ -55,9 +55,23 @@ export async function startCheckoutAction(_prev: CheckoutState | null, formData:
     return { error: result.error === "OUT_OF_STOCK" ? `موجودی کافی نیست: ${result.detail}` : "ثبت سفارش ممکن نشد" };
   }
 
+  const order = await prisma.order.findUniqueOrThrow({ where: { id: result.orderId } });
+  const h = await headers();
+  await audit({ actorId: user?.id, actorLabel: order.customerName || "guest", action: "order.created", entity: "order", entityId: order.id, ip: clientIpFromHeaders(h) });
+
+  // No real gateway connected (provider=sandbox): skip the payment redirect and
+  // hand the order to the seller as a follow-up request. Once a real PSP is
+  // configured in settings, checkout goes straight through the gateway instead.
+  const providerMode = String(s["payment.provider"] ?? "sandbox");
+  if (providerMode === "sandbox" || !providerMode) {
+    await prisma.order.update({ where: { id: order.id }, data: { status: "AWAITING_CONTACT" } });
+    await prisma.orderEvent.create({ data: { orderId: order.id, type: "STATUS_CHANGE", message: "سفارش برای پیگیری فروشنده ثبت شد (حالت بدون درگاه)", actor: "system" } });
+    await clearCart(user?.id ?? null);
+    redirect(`/checkout/sent?order=${encodeURIComponent(order.number)}`);
+  }
+
   // Create payment request with the configured provider (card data never touches us)
   const provider = await activePaymentProvider();
-  const order = await prisma.order.findUniqueOrThrow({ where: { id: result.orderId } });
   const base = process.env.APP_URL || "http://localhost:3000";
   const callbackUrl = `${base}/checkout/result`;
   const payment = await provider.createPayment({ orderId: order.id, amount: order.total, callbackUrl, description: `سفارش ${order.number}` });
@@ -68,8 +82,6 @@ export async function startCheckoutAction(_prev: CheckoutState | null, formData:
   await prisma.paymentAttempt.create({
     data: { orderId: order.id, provider: provider.key, amount: order.total, authority: payment.authority, status: "REDIRECTED" },
   });
-  const h = await headers();
-  await audit({ actorId: user?.id, actorLabel: order.customerName || "guest", action: "order.created", entity: "order", entityId: order.id, ip: clientIpFromHeaders(h) });
 
   // Anonymous guests: attach the order to the browser session via cookie for the result page
   redirect(payment.redirectUrl);

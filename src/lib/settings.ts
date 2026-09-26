@@ -69,6 +69,7 @@ export const SETTING_DEFAULTS = {
   "theme.logo": "",
   "theme.logoAlt": "",
   "theme.favicon": "",
+  "theme.enamadImage": "", // trust-seal badge (e.g. Enamad) — hidden from customers until set
   "theme.pageOverrides": {}, // {pageSlug: {tokens…}}
 
   // Customer accounts — configurable registration fields

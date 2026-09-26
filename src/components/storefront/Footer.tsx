@@ -31,6 +31,15 @@ export async function Footer() {
           </nav>
         ))}
       </div>
+      {/* Trust seal (Enamad) — rendered only after the admin uploads the badge. */}
+      {Boolean(s["theme.enamadImage"]) && (
+        <div className="border-t border-borderc py-6">
+          <div className="container-site flex justify-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={s["theme.enamadImage"] as string} alt="نماد اعتماد الکترونیکی" className="h-28 w-auto rounded-card object-contain" loading="lazy" />
+          </div>
+        </div>
+      )}
       <div className="border-t border-borderc py-4 text-center text-xs text-muted">
         <p>{s["general.copyright"] as string}</p>
         {(s["general.legalInfo"] as string) ? <p className="mt-1">{s["general.legalInfo"] as string}</p> : null}

@@ -9,12 +9,13 @@ type Line = { name: string; variantLabel?: string; quantity: number; unit: numbe
 
 import { formatMoney } from "@/lib/money";
 
-export function CheckoutForm({ fields, methods, lines, subtotal, moneyOpts }: {
+export function CheckoutForm({ fields, methods, lines, subtotal, moneyOpts, manualPayment = false }: {
   fields: Field[];
   methods: { id: string; name: string; cost: number }[];
   lines: Line[];
   subtotal: number;
   moneyOpts: Parameters<typeof formatMoney>[1];
+  manualPayment?: boolean;
 }) {
   const money = (n: number) => formatMoney(n, moneyOpts);
   const [state, action, pending] = useActionState(startCheckoutAction, null);
@@ -84,10 +85,12 @@ export function CheckoutForm({ fields, methods, lines, subtotal, moneyOpts }: {
             <label className="label" htmlFor="giftCardCode">کارت هدیه / کد هدیه</label>
             <input id="giftCardCode" name="giftCardCode" className="input" dir="ltr" placeholder="در صورت وجود" />
           </div>
-          <p className="text-xs text-muted">مالیات و پرداخت نهایی در درگاه محاسبه و تایید می‌شود.</p>
+          <p className="text-xs text-muted">{manualPayment
+            ? "پس از ثبت درخواست، کارشناسان ما برای هماهنگی پرداخت و ارسال با شما تماس می‌گیرند."
+            : "مالیات و پرداخت نهایی در درگاه محاسبه و تایید می‌شود."}</p>
         </div>
         <button type="submit" disabled={pending} className="btn-primary w-full !py-3 text-base disabled:opacity-60">
-          {pending ? "در حال انتقال به درگاه…" : "پرداخت و ثبت سفارش"}
+          {pending ? (manualPayment ? "در حال ثبت…" : "در حال انتقال به درگاه…") : (manualPayment ? "ثبت درخواست خرید" : "پرداخت و ثبت سفارش")}
         </button>
         <p className="mt-2 text-center text-xs text-muted"><Link href="/cart" className="hover:text-primary">بازگشت به سبد خرید</Link></p>
       </aside>

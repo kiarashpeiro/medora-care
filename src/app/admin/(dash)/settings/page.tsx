@@ -1,5 +1,6 @@
 import { getSettings } from "@/lib/settings";
 import { saveSettingsAction } from "@/app/actions/admin-ops";
+import { UploadField } from "./UploadField";
 
 const KEYS = [
   "general.storeName", "general.storeNameEn", "general.slogan", "general.sloganEn", "general.brandDescription",
@@ -10,7 +11,7 @@ const KEYS = [
 ];
 
 const THEME_TRIPLETS = ["primary", "primaryDark", "secondary", "accent", "surface", "background", "text", "muted", "border", "success", "warning", "danger", "info"];
-const THEME_VALUE_KEYS = ["fontHeading", "fontBody", "fontButtons", "baseFontSize", "headingWeight", "lineHeight", "letterSpacing", "containerWidth", "sectionSpacing", "cardSpacing", "radiusBtn", "radiusCard", "radiusInput", "shadowCard", "buttonStyle", "logo", "logoAlt", "favicon"];
+const THEME_VALUE_KEYS = ["fontHeading", "fontBody", "fontButtons", "baseFontSize", "headingWeight", "lineHeight", "letterSpacing", "containerWidth", "sectionSpacing", "cardSpacing", "radiusBtn", "radiusCard", "radiusInput", "shadowCard", "buttonStyle", "logo", "logoAlt", "favicon", "enamadImage"];
 const THEME_KEYS = [...THEME_TRIPLETS.map((k) => `theme.${k}`), ...THEME_VALUE_KEYS.map((k) => `theme.${k}`)];
 
 export default async function AdminSettings() {
@@ -113,6 +114,8 @@ export default async function AdminSettings() {
           <Field k="theme.favicon" label="آدرس فاوآیکن" s={s} dir="ltr" />
           <Field k="theme.shadowCard" label="سایه کارت" s={s} dir="ltr" />
         </div>
+
+        <UploadField name="theme.enamadImage" label="نماد اعتماد (ای‌نماد) — در فوتر نمایش داده می‌شود؛ خالی = مخفی" initial={String(s["theme.enamadImage"] ?? "")} />
 
         <h2 className="font-bold">حالت تعمیر</h2>
         <Wide k="general.maintenanceMessage" label="پیام حالت تعمیر" s={s} />

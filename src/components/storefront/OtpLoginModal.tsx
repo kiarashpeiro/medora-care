@@ -60,8 +60,8 @@ export function OtpLoginModal() {
           <div>
             <h2 className="font-heading text-lg font-bold text-primary">خوش آمدید 👋</h2>
             {step === "phone"
-              ? <p className="mt-1 text-xs text-muted">برای ورود یا ثبت‌نام، شماره موبایل خود را وارد کنید</p>
-              : <p className="mt-1 text-xs text-muted">کد تایید به شماره <b dir="ltr">{phone}</b> پیامک شد</p>}
+              ? <p className="mt-1 text-xs text-muted">برای ورود یا ثبت‌نام، شماره موبایل یا ایمیل خود را وارد کنید</p>
+              : <p className="mt-1 text-xs text-muted">کد تایید برای <b dir="ltr">{phone}</b> ارسال شد</p>}
           </div>
           <button onClick={() => setOpen(false)} aria-label="بستن" className="rounded-btn p-1 text-muted hover:text-danger">✕</button>
         </div>
@@ -69,20 +69,20 @@ export function OtpLoginModal() {
         {step === "phone" ? (
           <form action={reqAction} className="space-y-3">
             <div>
-              <label className="label" htmlFor="login-phone">شماره موبایل</label>
-              <input id="login-phone" name="phone" inputMode="tel" autoComplete="tel" required dir="ltr"
-                placeholder="09xxxxxxxxx" className="input" />
+              <label className="label" htmlFor="login-identifier">شماره موبایل یا ایمیل</label>
+              <input id="login-identifier" name="identifier" required dir="ltr" autoComplete="username"
+                placeholder="09xxxxxxxxx یا you@example.com" className="input" />
             </div>
             {err && <p role="alert" className="text-xs text-danger">{err}</p>}
             <button type="submit" disabled={reqPending} className="btn-primary w-full !py-2.5 disabled:opacity-60">
               {reqPending ? "در حال ارسال…" : "دریافت کد تایید"}
             </button>
-            <p className="text-center text-[11px] text-muted">با ورود، <a href="/p/terms" className="text-primary hover:underline">قوانین</a> را می‌پذیرید</p>
+            <p className="text-center text-[11px] text-muted">کد تایید از طریق پیامک یا ایمیل ارسال می‌شود · <a href="/p/terms" className="text-primary hover:underline">قوانین</a></p>
           </form>
         ) : (
           <div className="space-y-3">
             <form action={verifyAction} className="space-y-3">
-              <input type="hidden" name="phone" value={phone} />
+              <input type="hidden" name="identifier" value={phone} />
               <div>
                 <label className="label" htmlFor="login-code">کد تایید یکبار مصرف</label>
                 <input id="login-code" name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6}
@@ -95,7 +95,7 @@ export function OtpLoginModal() {
               </button>
             </form>
             <form action={resendAction}>
-              <input type="hidden" name="phone" value={phone} />
+              <input type="hidden" name="identifier" value={phone} />
               <button type="submit" disabled={resendPending} className="w-full text-center text-xs text-muted hover:text-primary">
                 {resendPending ? "در حال ارسال…" : "ارسال مجدد کد"}
               </button>

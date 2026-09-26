@@ -90,60 +90,80 @@ export async function resendOtpAction(_prev: ActionState | null, formData: FormD
   return { success: "کد جدید ارسال شد", pendingVerify: true, phone };
 }
 
-/** Floating login modal — step 1: send an OTP to the phone (no account changes yet). */
-export async function requestLoginOtpAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
-  const phone = normalizeIranMobile(String(formData.get("phone") ?? ""));
-  if (!phone) return { error: "شماره موبایل معتبر وارد کنید" };
-  const res = await issueOtp("LOGIN", phone);
-  if (!res.ok) {
-    if (res.error === "RESEND_COOLDOWN") return { error: `کد قبلی هنوز معتبر است؛ لطفاً ${res.retryAfterSec} ثانیه صبر کنید`, pendingVerify: true, phone };
-    if (res.error === "TOO_MANY_REQUESTS") return { error: "تلاش‌های زیاد؛ لطفاً بعداً تلاش کنید" };
-    return { error: "ارسال پیامک ممکن نشد؛ بعداً تلاش کنید" };
+/** Normalize the modal input: a valid phone (normalized) or a valid email, else null. */
+async function loginIdentifierFrom(formData: FormData): Promise<string | null> {
+  const raw = String(formData.get("identifier") ?? "").trim();
+  if (!raw) return null;
+  if (raw.includes("@")) {
+    const email = raw.toLowerCase();
+    return isValidEmail(email) ? email : null;
   }
-  return { success: "کد تایید پیامک شد", pendingVerify: true, phone };
+  return normalizeIranMobile(raw);
 }
 
-/** Step 2: verify the code. One account per phone (User.phone @unique): the
- *  returning customer signs into the SAME account; a new one is created only
- *  if no account exists for this number. Wrong code → "کد تایید اشتباه است". */
-export async function verifyLoginOtpAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
-  const phone = normalizeIranMobile(String(formData.get("phone") ?? ""));
-  const code = String(formData.get("code") ?? "").trim();
-  if (!phone) return { error: "شماره نامعتبر", pendingVerify: true, phone: phone ?? undefined };
-  const { ip, userAgent } = await ipUa();
-  const res = await verifyOtp("LOGIN", phone, code);
+/** Floating login modal — step 1: send an OTP to the phone OR email (no account changes yet). */
+export async function requestLoginOtpAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const identifier = await loginIdentifierFrom(formData);
+  if (!identifier) return { error: "شماره موبایل یا ایمیل معتبر وارد کنید" };
+  const res = await issueOtp("LOGIN", identifier);
   if (!res.ok) {
-    if (res.error === "LOCKED") return { error: "تلاش‌های ناموفق زیاد؛ بعداً تلاش کنید", pendingVerify: true, phone };
-    return { error: "کد تایید اشتباه است", pendingVerify: true, phone };
+    if (res.error === "RESEND_COOLDOWN") return { error: `کد قبلی هنوز معتبر است؛ لطفاً ${res.retryAfterSec} ثانیه صبر کنید`, pendingVerify: true, phone: identifier };
+    if (res.error === "TOO_MANY_REQUESTS") return { error: "تلاش‌های زیاد؛ لطفاً بعداً تلاش کنید" };
+    if (res.error === "EMAIL_FAILED") return { error: "ارسال ایمیل ممکن نشد؛ بعداً تلاش کنید" };
+    return { error: "ارسال پیامک ممکن نشد؛ بعداً تلاش کنید" };
   }
-  const existing = await prisma.user.findUnique({ where: { phone } });
+  return { success: identifier.includes("@") ? "کد تایید به ایمیل شما ارسال شد" : "کد تایید پیامک شد", pendingVerify: true, phone: identifier };
+}
+
+/** Step 2: verify the code. One account per phone/email (both @unique): the
+ *  returning customer signs into the SAME account; a new one is created only
+ *  if none exists for this identifier. Wrong code → "کد تایید اشتباه است". */
+export async function verifyLoginOtpAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const identifier = await loginIdentifierFrom(formData);
+  const code = String(formData.get("code") ?? "").trim();
+  if (!identifier) return { error: "شماره یا ایمیل نامعتبر", pendingVerify: true };
+  const { ip, userAgent } = await ipUa();
+  const res = await verifyOtp("LOGIN", identifier, code);
+  if (!res.ok) {
+    if (res.error === "LOCKED") return { error: "تلاش‌های ناموفق زیاد؛ بعداً تلاش کنید", pendingVerify: true, phone: identifier };
+    return { error: "کد تایید اشتباه است", pendingVerify: true, phone: identifier };
+  }
+  const isEmail = identifier.includes("@");
+  const existing = isEmail
+    ? await prisma.user.findUnique({ where: { email: identifier } })
+    : await prisma.user.findUnique({ where: { phone: identifier } });
   let user = existing;
   if (!user) {
     try {
       // Passwordless account: unguessable random hash so password login stays impossible.
       user = await prisma.user.create({
-        data: { phone, isPhoneVerified: true, passwordHash: await hashPassword(generateToken(32)) },
+        data: isEmail
+          ? { email: identifier, passwordHash: await hashPassword(generateToken(32)) }
+          : { phone: identifier, isPhoneVerified: true, passwordHash: await hashPassword(generateToken(32)) },
       });
     } catch {
       // Concurrent create lost the unique race — reuse the winner's account.
-      user = await prisma.user.findUnique({ where: { phone } });
+      user = isEmail
+        ? await prisma.user.findUnique({ where: { email: identifier } })
+        : await prisma.user.findUnique({ where: { phone: identifier } });
     }
   }
-  if (!user || !user.isActive) return { error: "ورود ممکن نیست؛ با پشتیبانی تماس بگیرید", pendingVerify: true, phone };
-  // Past guest orders placed with this phone belong to this account.
-  await prisma.order.updateMany({ where: { customerPhone: phone, userId: null }, data: { userId: user.id } });
+  if (!user || !user.isActive) return { error: "ورود ممکن نیست؛ با پشتیبانی تماس بگیرید", pendingVerify: true, phone: identifier };
+  // Past guest orders placed with this phone/email belong to this account.
+  if (isEmail) await prisma.order.updateMany({ where: { customerEmail: identifier, userId: null }, data: { userId: user.id } });
+  else await prisma.order.updateMany({ where: { customerPhone: identifier, userId: null }, data: { userId: user.id } });
   await createSession(user.id, "customer");
-  await audit({ actorId: user.id, actorLabel: phone, action: "customer.login_otp", ip, userAgent });
-  return { success: "خوش آمدید", phone };
+  await audit({ actorId: user.id, actorLabel: identifier, action: "customer.login_otp", ip, userAgent });
+  return { success: "خوش آمدید", phone: identifier };
 }
 
 /** Resend for the floating login modal (LOGIN purpose). */
 export async function resendLoginOtpAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
-  const phone = normalizeIranMobile(String(formData.get("phone") ?? ""));
-  if (!phone) return { error: "شماره نامعتبر", pendingVerify: true, phone: phone ?? undefined };
-  const res = await issueOtp("LOGIN", phone);
-  if (!res.ok) return { error: res.error === "RESEND_COOLDOWN" ? `لطفاً ${res.retryAfterSec} ثانیه صبر کنید` : "ارسال مجدد ممکن نیست", pendingVerify: true, phone };
-  return { success: "کد جدید پیامک شد", pendingVerify: true, phone };
+  const identifier = await loginIdentifierFrom(formData);
+  if (!identifier) return { error: "شماره یا ایمیل نامعتبر", pendingVerify: true };
+  const res = await issueOtp("LOGIN", identifier);
+  if (!res.ok) return { error: res.error === "RESEND_COOLDOWN" ? `لطفاً ${res.retryAfterSec} ثانیه صبر کنید` : "ارسال مجدد ممکن نیست", pendingVerify: true, phone: identifier };
+  return { success: "کد جدید ارسال شد", pendingVerify: true, phone: identifier };
 }
 
 /** Login with password. Step-up OTP only when risk engine requires. */

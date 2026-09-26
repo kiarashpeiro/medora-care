@@ -8,28 +8,35 @@ import { generateOtpCode, sha256 } from "@/lib/crypto";
 import { rateLimit } from "@/lib/rate-limit";
 import { smsSettings, getSettings } from "@/lib/settings";
 import { sendSms } from "@/lib/sms";
+import { sendTemplateEmail } from "@/lib/mail";
 import { clientIpFromHeaders } from "@/lib/auth";
 import { headers } from "next/headers";
 
 export type OtpPurpose = "VERIFY_PHONE" | "RESET_PASSWORD" | "STEP_UP" | "LOGIN";
 
+/** Identifier is a phone number OR an email address — detected by format. */
+export type OtpChannel = "sms" | "email";
+export function otpChannel(identifier: string): OtpChannel {
+  return identifier.includes("@") ? "email" : "sms";
+}
+
 export type OtpSendResult =
   | { ok: true }
   | { ok: false; error: string; retryAfterSec?: number };
 
-export async function issueOtp(purpose: OtpPurpose, phone: string): Promise<OtpSendResult> {
+export async function issueOtp(purpose: OtpPurpose, identifier: string): Promise<OtpSendResult> {
   const cfg = smsSettings(await getSettings());
   const ip = clientIpFromHeaders(await headers());
 
-  // Per-phone and per-IP limits (SMS flooding / brute-force defense)
-  const perPhone = await rateLimit(`otp:phone:${phone}`, cfg.ratePerPhonePerHour, 3600);
-  if (!perPhone.allowed) return { ok: false, error: "TOO_MANY_REQUESTS", retryAfterSec: perPhone.retryAfterSec };
+  // Per-identifier and per-IP limits (SMS/email flooding / brute-force defense)
+  const perId = await rateLimit(`otp:id:${identifier}`, cfg.ratePerPhonePerHour, 3600);
+  if (!perId.allowed) return { ok: false, error: "TOO_MANY_REQUESTS", retryAfterSec: perId.retryAfterSec };
   const perIp = await rateLimit(`otp:ip:${ip}`, cfg.ratePerPhonePerHour * 5, 3600);
   if (!perIp.allowed) return { ok: false, error: "TOO_MANY_REQUESTS", retryAfterSec: perIp.retryAfterSec };
 
   // Resend cooldown on a live challenge
   const existing = await prisma.otpChallenge.findFirst({
-    where: { purpose, identifier: phone, consumedAt: null, expiresAt: { gt: new Date() } },
+    where: { purpose, identifier, consumedAt: null, expiresAt: { gt: new Date() } },
     orderBy: { lastSentAt: "desc" },
   });
   if (existing) {
@@ -43,7 +50,7 @@ export async function issueOtp(purpose: OtpPurpose, phone: string): Promise<OtpS
   await prisma.otpChallenge.create({
     data: {
       purpose,
-      identifier: phone,
+      identifier,
       codeHash: sha256(code + ":" + ip),
       maxAttempts: cfg.otpMaxAttempts,
       expiresAt: new Date(Date.now() + cfg.otpExpiryMinutes * 60_000),
@@ -51,7 +58,21 @@ export async function issueOtp(purpose: OtpPurpose, phone: string): Promise<OtpS
     },
   });
 
-  const sent = await sendSms(phone, { kind: "otp", code, purpose: purpose === "RESET_PASSWORD" ? "RESET_PASSWORD" : "VERIFY_PHONE" });
+  if (otpChannel(identifier) === "email") {
+    const sent = await sendTemplateEmail(
+      "otp",
+      identifier,
+      { code },
+      {
+        subject: `کد ورود شما: ${code}`,
+        body: `<p>سلام،</p><p>کد تایید یکبارمصرف شما برای ورود:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px" dir="ltr">${code}</p><p>این کد تا ${"{{expiryMinutes}}"} دقیقه معتبر است و با کسی به اشتراک نگذارید.</p>`,
+      },
+    );
+    if (!sent.ok) return { ok: false, error: "EMAIL_FAILED" };
+    return { ok: true };
+  }
+
+  const sent = await sendSms(identifier, { kind: "otp", code, purpose: purpose === "RESET_PASSWORD" ? "RESET_PASSWORD" : "VERIFY_PHONE" });
   if (!sent.ok) return { ok: false, error: "SMS_FAILED" };
   return { ok: true };
 }

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Gift cards are managed together with coupons on the promotions page.
+// Gift cards live inside the merged promotions section (/admin/coupons).
 export default function GiftCardsRedirect() {
   redirect("/admin/coupons");
 }

@@ -17,8 +17,10 @@ export default async function AdminCoupons() {
 
   return (
     <div className="space-y-6">
+      <h1 className="font-heading text-xl font-bold">تخفیف‌ها و کارت‌های هدیه</h1>
+
       <section className="space-y-3">
-        <h1 className="font-heading text-xl font-bold">کدهای تخفیف ({coupons.length})</h1>
+        <h2 className="font-heading text-lg font-bold">کدهای تخفیف ({coupons.length})</h2>
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-borderc text-xs text-muted">
@@ -60,7 +62,7 @@ export default async function AdminCoupons() {
       </section>
 
       <section className="space-y-3">
-        <h1 className="font-heading text-xl font-bold">کارت‌های هدیه ({giftCards.length})</h1>
+        <h2 className="font-heading text-lg font-bold">کارت‌های هدیه ({giftCards.length})</h2>
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-borderc text-xs text-muted">

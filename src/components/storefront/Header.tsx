@@ -36,8 +36,14 @@ export async function Header() {
           ))}
         </nav>
 
-        <form action="/shop" className="ms-auto hidden max-w-sm flex-1 md:block" role="search">
-          <input type="search" name="q" placeholder={t.searchPlaceholder} aria-label={t.search} className="input" />
+        <form action="/shop" className="relative ms-auto hidden max-w-sm flex-1 md:block" role="search">
+          <input type="search" name="q" placeholder={t.searchPlaceholder} aria-label={t.search} className="input !pe-10" />
+          <button type="submit" aria-label={t.search}
+            className="absolute inset-y-0 end-2 my-auto grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-background hover:text-primary">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
+            </svg>
+          </button>
         </form>
 
         <div className="ms-auto flex items-center gap-2 md:ms-0">
@@ -61,8 +67,14 @@ export async function Header() {
       </div>
       {/* mobile search + nav */}
       <div className="container-site pb-2 md:hidden">
-        <form action="/shop" role="search">
-          <input type="search" name="q" placeholder={t.searchPlaceholder} aria-label={t.search} className="input" />
+        <form action="/shop" className="relative" role="search">
+          <input type="search" name="q" placeholder={t.searchPlaceholder} aria-label={t.search} className="input !pe-10" />
+          <button type="submit" aria-label={t.search}
+            className="absolute inset-y-0 end-2 my-auto grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-background hover:text-primary">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" />
+            </svg>
+          </button>
         </form>
         <nav className="mt-2 flex gap-3 overflow-x-auto pb-1 text-sm" aria-label={t.shop}>
           {items.map((i) => (

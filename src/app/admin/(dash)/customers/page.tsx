@@ -14,7 +14,9 @@ export default async function AdminCustomers({ searchParams }: { searchParams: P
     <div className="space-y-4">
       <div className="flex items-center gap-3">
         <h1 className="font-heading text-xl font-bold">مشتریان ({customers.length})</h1>
-        <form className="ms-auto flex gap-2">
+        <a href={`/api/admin/export?type=customers${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+          className="btn-outline ms-auto !py-1.5 !text-sm" download>⬇ دانلود گزارش مشتریان</a>
+        <form className="flex gap-2">
           <input name="q" defaultValue={q} placeholder="جستجو: نام، تلفن، ایمیل" className="input !w-64" />
           <button className="btn-outline !py-1.5 !text-sm">جستجو</button>
         </form>

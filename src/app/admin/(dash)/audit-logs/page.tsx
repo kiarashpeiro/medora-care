@@ -5,7 +5,8 @@ export default async function AdminAuditLogs({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page ?? 1));
   const perPage = 40;
-  const where = sp.action ? { action: { contains: sp.action } } : {};
+  const actionFilter = sp.action?.trim() || "";
+  const where = actionFilter ? { action: { contains: actionFilter } } : {};
   const [total, logs] = await Promise.all([
     prisma.auditLog.count({ where }),
     prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * perPage, take: perPage }),
@@ -14,10 +15,14 @@ export default async function AdminAuditLogs({ searchParams }: { searchParams: P
   return (
     <div className="space-y-4">
       <h1 className="font-heading text-xl font-bold">گزارش رخدادها ({total})</h1>
-      <form className="flex gap-2 text-sm">
-        <input name="action" defaultValue={sp.action} placeholder="فیلتر نوع رخداد: login، settings.changed…" className="input !w-72" dir="ltr" />
-        <button className="btn-outline !py-1.5 !text-sm">فیلتر</button>
-      </form>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <form className="flex gap-2">
+          <input name="action" defaultValue={sp.action} placeholder="فیلتر نوع رخداد: login، settings.changed…" className="input !w-72" dir="ltr" />
+          <button className="btn-outline !py-1.5 !text-sm">فیلتر</button>
+        </form>
+        <a href={`/api/admin/export?type=audit-logs${actionFilter ? `&action=${encodeURIComponent(actionFilter)}` : ""}`}
+          className="btn-outline ms-auto !py-1.5 !text-sm" download>⬇ دانلود گزارش رخدادها</a>
+      </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-xs">
           <thead><tr className="border-b border-borderc text-muted">

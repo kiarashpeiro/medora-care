@@ -35,6 +35,11 @@ export async function updateOrderAction(formData: FormData) {
     } else {
       await prisma.order.update({ where: { id }, data: { status } });
       await prisma.orderEvent.create({ data: { orderId: id, type: "STATUS_CHANGE", message: `تغییر وضعیت به: ${status}`, actor: admin.email ?? "admin" } });
+      // Purchase confirmed by the admin → email the customer (sent only once).
+      if (status === "PAID" && order.status !== "PAID") {
+        const { sendOrderConfirmation } = await import("@/lib/notifications");
+        await sendOrderConfirmation(id).catch((e) => console.error("[order] confirmation email failed", e));
+      }
     }
   }
   if (adminNote !== null) {

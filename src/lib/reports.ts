@@ -1,13 +1,16 @@
-/** Daily sales report (scheduled email to the administrator). */
+/** Daily sales report (scheduled email to the administrator):
+ *  short plain-text summary + CSV file attachment with every sale of the day. */
 import { prisma } from "@/lib/db";
 import { getSettings, emailSettings } from "@/lib/settings";
 import { formatMoney, toPersianDigits } from "@/lib/money";
-import { sendTemplateEmail } from "@/lib/mail";
+import { sendPlainEmail } from "@/lib/mail";
 
 export async function buildDailyReport(dayStart = new Date(new Date().setHours(0, 0, 0, 0))): Promise<{
   rows: { number: string; customer: string; contact: string; items: string; total: number; ref: string | null; at: Date }[];
   totals: { orders: number; gross: number; discounts: number; giftCards: number; shipping: number; tax: number; net: number };
-  html: string;
+  text: string;
+  csv: Buffer;
+  csvFilename: string;
 }> {
   const dayEnd = new Date(dayStart.getTime() + 24 * 3600_000);
   const orders = await prisma.order.findMany({
@@ -42,22 +45,39 @@ export async function buildDailyReport(dayStart = new Date(new Date().setHours(0
     at: o.paidAt ?? o.placedAt,
   }));
   const money = (n: number) => formatMoney(n, m);
-  const html = `
-  <h3>گزارش فروش روزانه — ${toPersianDigits(dayStart.toLocaleDateString("fa-IR"))}</h3>
-  <ul>
-    <li>تعداد سفارش موفق: <b>${toPersianDigits(totals.orders)}</b></li>
-    <li>فروش ناخالص: <b>${money(totals.gross)}</b></li>
-    <li>تخفیف‌ها: ${money(totals.discounts)}</li>
-    <li>کارت هدیه: ${money(totals.giftCards)}</li>
-    <li>درآمد ارسال: ${money(totals.shipping)}</li>
-    <li>مالیات: ${money(totals.tax)}</li>
-    <li>خالص: <b>${money(totals.net)}</b></li>
-  </ul>
-  ${rows.length ? `<table border="1" cellpadding="6" style="border-collapse:collapse;width:100%;font-size:13px">
-    <tr style="background:#f0f5f5"><th>سفارش</th><th>مشتری</th><th>تماس</th><th>اقلام</th><th>مبلغ</th><th>کد پیگیری</th></tr>
-    ${rows.map((r) => `<tr><td>${r.number}</td><td>${r.customer}</td><td>${r.contact}</td><td>${r.items}</td><td>${money(r.total)}</td><td>${r.ref ?? "-"}</td></tr>`).join("")}
-  </table>` : "<p>سفارش موفقی در این بازه ثبت نشده است.</p>"}`;
-  return { rows, totals, html };
+
+  const text =
+    `گزارش فروش روزانه — ${toPersianDigits(dayStart.toLocaleDateString("fa-IR"))}\n` +
+    `==================================================\n` +
+    `تعداد سفارش موفق: ${toPersianDigits(totals.orders)}\n` +
+    `فروش ناخالص: ${money(totals.gross)}\n` +
+    `تخفیف‌ها: ${money(totals.discounts)}\n` +
+    `کارت هدیه: ${money(totals.giftCards)}\n` +
+    `درآمد ارسال: ${money(totals.shipping)}\n` +
+    `مالیات: ${money(totals.tax)}\n` +
+    `خالص: ${money(totals.net)}\n` +
+    `==================================================\n` +
+    (rows.length
+      ? rows.map((r) => `${r.number} — ${r.customer} — ${money(r.total)}\n   اقلام: ${r.items}`).join("\n")
+      : "سفارش موفقی در این بازه ثبت نشده است.") +
+    `\n\nجزئیات کامل در فایل پیوست (قابل باز شدن در Excel).`;
+
+  const csvRows: (string | number)[][] = [["سفارش", "مشتری", "تماس", "اقلام", "مبلغ (ریال)", "کد پیگیری", "زمان پرداخت"]];
+  for (const r of rows) csvRows.push([r.number, r.customer, r.contact, r.items, r.total, r.ref ?? "-", r.at.toLocaleString("fa-IR")]);
+  csvRows.push([]);
+  csvRows.push(["تعداد سفارش", totals.orders]);
+  csvRows.push(["فروش ناخالص (ریال)", totals.gross]);
+  csvRows.push(["تخفیف‌ها (ریال)", totals.discounts]);
+  csvRows.push(["کارت هدیه (ریال)", totals.giftCards]);
+  csvRows.push(["هزینهٔ ارسال (ریال)", totals.shipping]);
+  csvRows.push(["مالیات (ریال)", totals.tax]);
+  csvRows.push(["خالص (ریال)", totals.net]);
+  const esc = (v: string | number | null | undefined) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const csvBody = csvRows.map((r) => r.map(esc).join(",")).join("\r\n");
+  const csv = Buffer.from("\uFEFF" + csvBody, "utf8");
+  const csvFilename = `sales-report-${dayStart.toISOString().slice(0, 10)}.csv`;
+
+  return { rows, totals, text, csv, csvFilename };
 }
 
 export async function maybeSendDailyReport(): Promise<void> {
@@ -66,11 +86,8 @@ export async function maybeSendDailyReport(): Promise<void> {
   if (!all["email.dailyReportEnabled"]) return;
   const recipient = cfg.dailyReportRecipient || process.env.ADMIN_EMAIL;
   if (!recipient) return;
-  const { html } = await buildDailyReport();
-  await sendTemplateEmail(
-    "daily_sales_report",
-    recipient,
-    { reportDate: new Date().toLocaleDateString("fa-IR") },
-    { subject: "گزارش فروش روزانه", body: html }
-  );
+  const { text, csv, csvFilename } = await buildDailyReport();
+  await sendPlainEmail(recipient, `گزارش فروش روزانه — ${new Date().toLocaleDateString("fa-IR")}`, text, [
+    { filename: csvFilename, content: csv, contentType: "text/csv; charset=utf-8" },
+  ]);
 }

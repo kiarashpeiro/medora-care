@@ -46,6 +46,7 @@ export default async function AdminNotifications() {
 
       <section className="space-y-3">
         <h2 className="font-heading text-lg font-bold">قالب‌های اعلان</h2>
+        <p className="text-xs text-muted">متن قالب‌ها ساده است (بدون HTML). متغیرهای داخل {"{{...}}"} توسط سایت جایگزین می‌شوند؛ لیست محصولات، مبالغ و کد پیگیری هم همیشه به‌صورت خودکار توسط سایت به ایمیل اضافه می‌شود.</p>
         {templates.map((t) => (
           <form key={t.id} action={saveTemplateAction} className="card space-y-2 p-4 text-sm">
             <input type="hidden" name="key" value={t.key} />
@@ -54,8 +55,17 @@ export default async function AdminNotifications() {
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" name="isEnabled" defaultChecked={t.isEnabled} /> فعال</label>
             </div>
             <div><label className="label">موضوع</label><input name="subject" defaultValue={t.subject} className="input" /></div>
-            <div><label className="label">بدنه (HTML — متغیرها: {"{{storeName}} {{orderNumber}} {{customerName}}"})</label>
-              <textarea name="body" rows={5} defaultValue={t.body} className="input font-mono !text-xs" dir="ltr" /></div>
+            <div>
+              <label className="label">متن پیام (متنی)</label>
+              <textarea name="body" rows={5} defaultValue={t.body} className="input" />
+              <p className="mt-1 text-[11px] text-muted">
+                {t.key === "order_confirmation"
+                  ? "فقط متن دلخواه شما را بنویسید (متغیرها: {{customerName}} {{orderNumber}}) — لیست محصولات خریداری‌شده، مبالغ، کد پیگیری و نشانی را سایت خودش به ایمیل اضافه می‌کند. این ایمیل پس از تایید/پرداخت سفارش برای مشتری ارسال می‌شود."
+                  : t.key === "daily_sales_report"
+                    ? "این متن به‌عنوان متن ایمیل مدیر ارسال می‌شود (متغیر: {{reportDate}}) — فایل CSV گزارش کامل فروش آن روز خودکار ضمیمه می‌شود."
+                    : "متن پیام (متنی) — متغیرها: {{storeName}}"}
+              </p>
+            </div>
             <button className="btn-outline !py-1.5 !text-xs">ذخیره قالب</button>
           </form>
         ))}

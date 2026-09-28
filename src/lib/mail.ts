@@ -1,7 +1,8 @@
 /**
  * Transactional email. SMTP is admin-configurable (settings + env fallback).
- * Templates live in the NotificationTemplate table and are admin-editable with
- * {{variables}}. If SMTP isn't configured, emails are written to ./dev-emails.
+ * Templates live in the NotificationTemplate table and are admin-editable as
+ * PLAIN TEXT ({{variables}} supported). If SMTP isn't configured, emails (and
+ * any attachments) are written to ./dev-emails instead of being sent.
  */
 import { promises as fs } from "fs";
 import path from "path";
@@ -11,11 +12,13 @@ import { formatMoney } from "@/lib/money";
 
 export type TemplateVars = Record<string, string>;
 
+export type MailAttachment = { filename: string; content: Buffer; contentType?: string };
+
 export function renderTemplate(body: string, vars: TemplateVars): string {
   return body.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key) => vars[key] ?? "");
 }
 
-async function deliver(to: string, subject: string, html: string): Promise<void> {
+async function deliver(to: string, subject: string, text: string, attachments?: MailAttachment[]): Promise<void> {
   const all = await getSettings();
   const cfg = emailSettings(all);
   if (cfg.host && cfg.fromEmail) {
@@ -31,22 +34,28 @@ async function deliver(to: string, subject: string, html: string): Promise<void>
       replyTo: cfg.replyTo || undefined,
       to,
       subject,
-      html,
+      text,
+      attachments: attachments?.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })),
     });
     return;
   }
-  // Dev fallback — never send, write to disk.
+  // Dev fallback — never send, write to disk (body + each attachment).
   const dir = path.join(process.cwd(), "dev-emails");
   await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(path.join(dir, `${Date.now()}-${to.replace(/[^@\w]/g, "_")}.html`), `<h3>${subject}</h3><hr/>${html}`, "utf8");
-  console.log(`[email:dev] -> ${to}: ${subject}`);
+  const stamp = Date.now();
+  await fs.writeFile(path.join(dir, `${stamp}-${to.replace(/[^@\w]/g, "_")}.txt`), `${subject}\n\n${text}`, "utf8");
+  for (const a of attachments ?? []) {
+    await fs.writeFile(path.join(dir, `${stamp}-${a.filename}`), a.content);
+  }
+  console.log(`[email:dev] -> ${to}: ${subject} (${attachments?.length ?? 0} attachment(s))`);
 }
 
 export async function sendTemplateEmail(
   key: string,
   to: string,
   vars: TemplateVars,
-  fallback: { subject: string; body: string }
+  fallback: { subject: string; body: string },
+  attachments?: MailAttachment[]
 ): Promise<{ ok: boolean }> {
   const tpl = await prisma.notificationTemplate.findUnique({ where: { key } });
   if (tpl && !tpl.isEnabled) return { ok: false };
@@ -63,7 +72,7 @@ export async function sendTemplateEmail(
   const subject = renderTemplate(tpl?.subject ?? fallback.subject, enriched);
   const body = renderTemplate(tpl?.body ?? fallback.body, enriched);
   try {
-    await deliver(to, subject, wrapHtml(subject, body, name));
+    await deliver(to, subject, body, attachments);
     return { ok: true };
   } catch (e) {
     console.error("[email] send failed", e);
@@ -71,13 +80,18 @@ export async function sendTemplateEmail(
   }
 }
 
-function wrapHtml(subject: string, body: string, store: string): string {
-  return `<!doctype html><html dir="rtl" lang="fa"><body style="font-family:Tahoma,Arial,sans-serif;background:#f6f8f8;padding:24px">
-  <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;padding:24px">
-    <div style="text-align:center;padding-bottom:16px;border-bottom:1px solid #eee">
-      <strong style="font-size:18px;color:#0c6c74">${store}</strong>
-    </div>
-    <div style="padding:16px 0;line-height:1.9;color:#172a2e">${body}</div>
-    <div style="border-top:1px solid #eee;padding-top:12px;font-size:12px;color:#8aa">${store} — این ایمیل به‌صورت خودکار ارسال شده است.</div>
-  </div></body></html>`;
+/** Plain-text email without a stored template (used for reports etc.). */
+export async function sendPlainEmail(
+  to: string,
+  subject: string,
+  text: string,
+  attachments?: MailAttachment[]
+): Promise<{ ok: boolean }> {
+  try {
+    await deliver(to, subject, text, attachments);
+    return { ok: true };
+  } catch (e) {
+    console.error("[email] send failed", e);
+    return { ok: false };
+  }
 }

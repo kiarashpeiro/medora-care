@@ -1,0 +1,2 @@
+# Disable EOL conversion everywhere — deploy archives must match repo bytes.
+* -text

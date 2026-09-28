@@ -4,7 +4,8 @@
 // SQLite dev and PostgreSQL production; switch provider in prisma/schema.postgres.prisma).
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"] // ship linux engine for Ubuntu deploys
 }
 
 datasource db {

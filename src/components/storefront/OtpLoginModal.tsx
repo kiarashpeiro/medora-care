@@ -41,12 +41,23 @@ export function OtpLoginModal() {
   }, null);
   const [reqState, reqAction, reqPending] = useActionState(async (prev: unknown, fd: FormData) => {
     const res = await requestLoginOtpAction(null, fd);
-    if (res.pendingVerify && res.phone) { setPhone(res.phone); setStep("otp"); }
+    if (res.pendingVerify && res.phone) { setPhone(res.phone); setStep("otp"); setSeconds(120); }
     return res;
   }, null);
   const [resendState, resendAction, resendPending] = useActionState(async (prev: unknown, fd: FormData) => {
-    return resendLoginOtpAction(null, fd);
+    const res = await resendLoginOtpAction(null, fd);
+    if (res.success) setSeconds(120);
+    return res;
   }, null);
+
+  // 2-minute countdown: shows remaining code validity and gates resend.
+  const [seconds, setSeconds] = useState(120);
+  useEffect(() => {
+    if (step !== "otp" || seconds <= 0) return;
+    const t = setInterval(() => setSeconds((s) => (s > 0 ? s - 1 : 0)), 1000);
+    return () => clearInterval(t);
+  }, [step, seconds]);
+  const mmss = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
   if (!open) return null;
   const err = (verifyState?.error || resendState?.error) ?? (step === "phone" ? reqState?.error : undefined);
@@ -96,10 +107,18 @@ export function OtpLoginModal() {
             </form>
             <form action={resendAction}>
               <input type="hidden" name="identifier" value={phone} />
-              <button type="submit" disabled={resendPending} className="w-full text-center text-xs text-muted hover:text-primary">
-                {resendPending ? "در حال ارسال…" : "ارسال مجدد کد"}
+              <button type="submit" disabled={resendPending || seconds > 0}
+                className="w-full text-center text-xs text-muted hover:text-primary disabled:opacity-60 disabled:hover:text-muted">
+                {seconds > 0
+                  ? <span>ارسال مجدد کد پس از <b dir="ltr" className="text-primary">{mmss}</b></span>
+                  : resendPending ? "در حال ارسال…" : "ارسال مجدد کد"}
               </button>
             </form>
+            <p className="text-center text-[11px] text-muted">
+              {seconds > 0
+                ? <>اعتبار کد تا <b dir="ltr" className="text-foreground">{mmss}</b> دیگر</>
+                : "کد منقضی شده؛ دکمهٔ ارسال مجدد را بزنید"}
+            </p>
           </div>
         )}
       </div>

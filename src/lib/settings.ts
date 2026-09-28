@@ -120,7 +120,7 @@ export const SETTING_DEFAULTS = {
   "sms.timeoutMs": 10000,
   "sms.retry": 2,
   "sms.ratePerPhonePerHour": 5,
-  "sms.otpExpiryMinutes": 3,
+  "sms.otpExpiryMinutes": 2, // one-time codes valid for 2 minutes
   "sms.otpMaxAttempts": 5,
   "sms.otpResendCooldownSec": 60,
 

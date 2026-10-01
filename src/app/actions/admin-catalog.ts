@@ -193,7 +193,16 @@ export async function saveCategoryAction(formData: FormData) {
     seoTitle: String(formData.get("seoTitle") ?? "") || null,
     seoDescription: String(formData.get("seoDescription") ?? "") || null,
   };
-  const cat = id ? await prisma.category.update({ where: { id }, data }) : await prisma.category.create({ data });
+  let cat;
+  try {
+    cat = id ? await prisma.category.update({ where: { id }, data }) : await prisma.category.create({ data });
+  } catch (e: unknown) {
+    // Duplicate slug → uniquify once instead of a 500 for the admin.
+    if ((e as { code?: string })?.code === "P2002") {
+      const retryData = { ...data, slug: `${data.slug}-${Date.now().toString(36).slice(-4)}` };
+      cat = id ? await prisma.category.update({ where: { id }, data: retryData }) : await prisma.category.create({ data: retryData });
+    } else throw e;
+  }
   await audit({ actorId: admin.id, actorLabel: admin.email ?? "admin", action: id ? "category.modified" : "category.created", entity: "category", entityId: cat.id, ip, userAgent: ua });
   revalidatePath("/admin/categories");
 }
@@ -207,18 +216,27 @@ export async function deleteCategoryAction(formData: FormData) {
 }
 
 export async function saveBrandAction(formData: FormData) {
-  await act();
+  const { admin, ip, ua } = await act();
   const id = String(formData.get("id") ?? "");
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return;
   const data = { name, slug: slugify(String(formData.get("slug") ?? "") || name) };
-  if (id) await prisma.brand.update({ where: { id }, data });
-  else await prisma.brand.create({ data });
+  try {
+    if (id) await prisma.brand.update({ where: { id }, data });
+    else await prisma.brand.create({ data });
+  } catch (e: unknown) {
+    if ((e as { code?: string })?.code === "P2002") {
+      const retryData = { ...data, slug: `${data.slug}-${Date.now().toString(36).slice(-4)}` };
+      if (id) await prisma.brand.update({ where: { id }, data: retryData });
+      else await prisma.brand.create({ data: retryData });
+    } else throw e;
+  }
+  await audit({ actorId: admin.id, actorLabel: admin.email ?? "admin", action: id ? "brand.modified" : "brand.created", entity: "brand", entityId: id || "new", ip, userAgent: ua });
   revalidatePath("/admin/categories");
 }
 
 export async function saveAttributeAction(formData: FormData) {
-  await act();
+  const { admin, ip, ua } = await act();
   const id = String(formData.get("id") ?? "");
   const data = {
     name: String(formData.get("name") ?? "").trim(),
@@ -229,8 +247,17 @@ export async function saveAttributeAction(formData: FormData) {
     isPublic: formData.get("isPublic") !== null ? formData.get("isPublic") === "on" : true,
   };
   if (!data.name) return;
-  if (id) await prisma.productAttribute.update({ where: { id }, data });
-  else await prisma.productAttribute.create({ data: { ...data, slug: slugify(data.name) } });
+  try {
+    if (id) await prisma.productAttribute.update({ where: { id }, data });
+    else await prisma.productAttribute.create({ data: { ...data, slug: slugify(data.name) } });
+  } catch (e: unknown) {
+    if ((e as { code?: string })?.code === "P2002") {
+      const slug = `${slugify(data.name)}-${Date.now().toString(36).slice(-4)}`;
+      if (id) await prisma.productAttribute.update({ where: { id }, data: { ...data, slug } });
+      else await prisma.productAttribute.create({ data: { ...data, slug } });
+    } else throw e;
+  }
+  await audit({ actorId: admin.id, actorLabel: admin.email ?? "admin", action: id ? "attribute.modified" : "attribute.created", entity: "attribute", entityId: id || "new", ip, userAgent: ua });
   revalidatePath("/admin/attributes");
 }
 

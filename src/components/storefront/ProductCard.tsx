@@ -3,7 +3,7 @@ import { getSettings } from "@/lib/settings";
 import { formatMoney } from "@/lib/money";
 import { availabilityFor } from "@/lib/catalog";
 import { dict } from "@/lib/i18n";
-import { addToCartAction } from "@/app/actions/cart";
+import { AddToCartButton } from "./AddToCartButton";
 
 export async function Price({ minor, salePrice, size = "md" }: { minor: number; salePrice?: number | null; size?: "sm" | "md" | "lg" }) {
   const s = await getSettings();
@@ -39,7 +39,12 @@ export async function ProductCardAsync({ product }: { product: {
   const inStock = avail.status === "available" || avail.status === "preOrder";
   return (
     <div className="card group flex flex-col overflow-hidden">
-      <Link href={`/product/${product.slug}`} className="block aspect-square overflow-hidden bg-background" aria-label={product.name}>
+      <Link href={`/product/${product.slug}`} className="relative block aspect-square overflow-hidden bg-background" aria-label={product.name}>
+        {product.salePrice != null && product.salePrice < product.price && (
+          <span className="absolute top-2 start-2 z-10 rounded-full bg-danger px-2 py-0.5 text-[11px] font-bold text-white">
+            ٪{Math.round((1 - product.salePrice / product.price) * 100)}
+          </span>
+        )}
         {product.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={product.image} alt={product.name} loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
@@ -53,11 +58,7 @@ export async function ProductCardAsync({ product }: { product: {
         <div className="mt-auto flex items-center justify-between gap-2">
           <Price minor={product.price} salePrice={product.salePrice} size="sm" />
           {inStock && product.variantCount <= 1 && (
-            <form action={addToCartAction}>
-              <input type="hidden" name="productId" value={product.id} />
-              <input type="hidden" name="quantity" value="1" />
-              <button className="rounded-btn bg-primary px-3 py-1.5 text-xs font-bold text-white hover:bg-primary-dark" aria-label={t.addToCart}>{t.addToCart}</button>
-            </form>
+            <AddToCartButton productId={product.id} label={t.addToCart} />
           )}
         </div>
       </div>

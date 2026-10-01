@@ -4,7 +4,6 @@ import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import { addToCart, updateCartItem } from "@/lib/cart";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 
 export async function addToCartAction(formData: FormData) {
   const productId = String(formData.get("productId") ?? "");
@@ -13,7 +12,8 @@ export async function addToCartAction(formData: FormData) {
   const user = await getSessionUser("customer");
   await addToCart(user?.id ?? null, productId, variantId, quantity);
   revalidatePath("/cart");
-  redirect("/cart");
+  revalidatePath("/");
+  // No redirect — callers show in-place feedback; header badge updates via revalidate.
 }
 
 export async function updateCartAction(formData: FormData) {

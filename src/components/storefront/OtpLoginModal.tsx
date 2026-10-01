@@ -30,7 +30,12 @@ export function OtpLoginModal() {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
   }, [open]);
 
   // Signed in → close and refresh so server components pick up the session.
@@ -66,7 +71,7 @@ export function OtpLoginModal() {
   return (
     <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <div ref={boxRef} role="dialog" aria-modal="true" aria-label="ورود و ثبت‌نام"
-        className="w-full max-w-sm rounded-card bg-surface p-6 shadow-xl">
+        className="w-full max-w-sm animate-modal-in rounded-card bg-surface p-6 shadow-xl">
         <div className="mb-4 flex items-start justify-between">
           <div>
             <h2 className="font-heading text-lg font-bold text-primary">خوش آمدید 👋</h2>
@@ -74,14 +79,14 @@ export function OtpLoginModal() {
               ? <p className="mt-1 text-xs text-muted">برای ورود یا ثبت‌نام، شماره موبایل یا ایمیل خود را وارد کنید</p>
               : <p className="mt-1 text-xs text-muted">کد تایید برای <b dir="ltr">{phone}</b> ارسال شد</p>}
           </div>
-          <button onClick={() => setOpen(false)} aria-label="بستن" className="rounded-btn p-1 text-muted hover:text-danger">✕</button>
+          <button onClick={() => setOpen(false)} aria-label="بستن" className="rounded-btn p-2 text-muted hover:text-danger">✕</button>
         </div>
 
         {step === "phone" ? (
           <form action={reqAction} className="space-y-3">
             <div>
               <label className="label" htmlFor="login-identifier">شماره موبایل یا ایمیل</label>
-              <input id="login-identifier" name="identifier" required dir="ltr" autoComplete="username"
+              <input id="login-identifier" name="identifier" required dir="ltr" autoComplete="username" autoFocus
                 placeholder="09xxxxxxxxx یا you@example.com" className="input" />
             </div>
             {err && <p role="alert" className="text-xs text-danger">{err}</p>}
@@ -96,7 +101,7 @@ export function OtpLoginModal() {
               <input type="hidden" name="identifier" value={phone} />
               <div>
                 <label className="label" htmlFor="login-code">کد تایید یکبار مصرف</label>
-                <input id="login-code" name="code" inputMode="numeric" autoComplete="one-time-code" required maxLength={6}
+                <input id="login-code" name="code" autoFocus inputMode="numeric" autoComplete="one-time-code" required maxLength={6}
                   dir="ltr" placeholder="------" className="input text-center tracking-[0.4em]" />
               </div>
               {err && <p role="alert" className="text-xs text-danger">{err}</p>}

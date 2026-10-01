@@ -123,7 +123,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                     const disabled = vFree <= 0 && !p.allowBackorder;
                     const extra = v.price != null ? ` — ${money(v.price)}` : "";
                     return (
-                      <label key={v.id} className={`cursor-pointer rounded-btn border px-3 py-2 text-sm ${disabled ? "opacity-40" : "hover:border-primary"} border-borderc`}>
+                      <label key={v.id} className={`cursor-pointer rounded-btn border px-3 py-2 text-sm transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:font-medium ${disabled ? "opacity-40" : "hover:border-primary"} border-borderc`}>
                         <input type="radio" name="variantId" value={v.id} disabled={disabled} required className="me-2" />
                         {label}{extra}{vFree <= 0 && !p.allowBackorder ? ` (${labels.outOfStock})` : ""}
                       </label>
@@ -205,7 +205,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 }
 
 function Section({ title, text, html, tone, children }: { title: string; text?: string; html?: string; tone?: "warn" | "danger"; children?: React.ReactNode }) {
-  const toneCls = tone === "danger" ? "border-r-4 border-danger bg-danger/5" : tone === "warn" ? "border-r-4 border-warning bg-warning/5" : "";
+  const toneCls = tone === "danger" ? "border-s-4 border-danger bg-danger/5" : tone === "warn" ? "border-s-4 border-warning bg-warning/5" : "";
   return (
     <section className={`card p-5 ${toneCls}`}>
       <h2 className="mb-2 font-heading text-lg font-bold">{title}</h2>

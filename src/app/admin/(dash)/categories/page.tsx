@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { saveCategoryAction, deleteCategoryAction, saveBrandAction, saveAttributeAction, deleteAttributeAction, saveCustomFieldAction, deleteCustomFieldAction } from "@/app/actions/admin-catalog";
 import { safeJson } from "@/lib/shipping";
 import { Fragment } from "react";
+import { ConfirmButton } from "../ConfirmButton";
 
 export default async function AdminCategories() {
   const [categories, brands, attributes, customFields] = await Promise.all([
@@ -25,7 +26,7 @@ export default async function AdminCategories() {
                   <span>{c.parent ? `↳ ${c.name}` : <b>{c.name}</b>} <span className="text-xs text-muted">({c._count.products} کالا)</span> {!c.isActive && <span className="badge bg-warning/10 text-warning">غیرفعال</span>}</span>
                   <form action={deleteCategoryAction}>
                     <input type="hidden" name="id" value={c.id} />
-                    <button className="text-xs text-danger hover:underline">حذف</button>
+                    <ConfirmButton label="حذف" confirmMessage="این دسته و محصولات وابسته به آن قطع می‌شوند. مطمئنید؟" />
                   </form>
                 </div>
                 <details className="mt-1">
@@ -114,7 +115,7 @@ export default async function AdminCategories() {
                   <td className="p-2">{a.isFilterable ? "✓" : "—"}</td>
                   <td className="p-2">{a.isSearchable ? "✓" : "—"}</td>
                   <td className="p-2 text-xs text-muted">{safeJson<string[]>(a.choices, []).join("، ") || "—"}</td>
-                  <td className="p-2"><form action={deleteAttributeAction}><input type="hidden" name="id" value={a.id} /><button className="text-xs text-danger">حذف</button></form></td>
+                  <td className="p-2"><form action={deleteAttributeAction}><input type="hidden" name="id" value={a.id} /><ConfirmButton label="حذف" confirmMessage="این ویژگی حذف شود؟" /></form></td>
                 </tr>
                 <tr>
                   <td colSpan={5} className="p-0">
@@ -156,7 +157,7 @@ export default async function AdminCategories() {
               <span><b>{f.label}</b> <span className="text-xs text-muted" dir="ltr">{f.entity}/{f.name}</span> {f.isRequired && <span className="text-xs text-danger">الزامی</span>}</span>
               <form action={deleteCustomFieldAction}>
                 <input type="hidden" name="id" value={f.id} />
-                <button className="text-xs text-danger">حذف</button>
+                <ConfirmButton label="حذف" confirmMessage="این ویژگی حذف شود؟" />
               </form>
             </div>
           ))}

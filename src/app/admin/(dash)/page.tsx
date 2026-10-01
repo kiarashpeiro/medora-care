@@ -36,26 +36,13 @@ export default async function AdminDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-heading text-xl font-bold">پیشخوان مدیریت</h1>
-        {s["general.maintenanceMode"] ? (
-          <form action={toggleMaintenanceAction}>
-            <input type="hidden" name="enable" value="0" />
-            <button className="btn-danger !py-1.5 !text-xs">غیرفعال‌سازی حالت تعمیر</button>
-          </form>
-        ) : (
-          <form action={toggleMaintenanceAction}>
-            <input type="hidden" name="enable" value="1" />
-            <button className="btn-outline !py-1.5 !text-xs">فعال‌سازی حالت تعمیر</button>
-          </form>
-        )}
-      </div>
+      <h1 className="font-heading text-xl font-bold">پیشخوان مدیریت</h1>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="فروش کل (پرداخت‌شده)" value={money(sales)} />
-        <Stat label="سفارش موفق" value={String(paidOrders.length)} />
-        <Stat label="در انتظار پرداخت" value={String(pendingPayments)} />
-        <Stat label="مشتریان" value={String(await prisma.user.count({ where: { role: "CUSTOMER" } }))} />
+        <Link href="/admin/orders" className="card p-4 transition-shadow hover:shadow-md"><Stat label="فروش کل (پرداخت‌شده)" value={money(sales)} /></Link>
+        <Link href="/admin/orders" className="card p-4 transition-shadow hover:shadow-md"><Stat label="سفارش موفق" value={String(paidOrders.length)} /></Link>
+        <Link href="/admin/orders?status=PENDING_PAYMENT" className="card p-4 transition-shadow hover:shadow-md"><Stat label="در انتظار پرداخت" value={String(pendingPayments)} /></Link>
+        <Link href="/admin/customers" className="card p-4 transition-shadow hover:shadow-md"><Stat label="مشتریان" value={String(await prisma.user.count({ where: { role: "CUSTOMER" } }))} /></Link>
       </div>
 
       <div className="card flex flex-wrap items-center justify-between gap-3 p-4">

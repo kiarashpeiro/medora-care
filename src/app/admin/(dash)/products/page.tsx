@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import Link from "next/link";
+import { ConfirmButton } from "../ConfirmButton";
 import { deleteProductAction, deleteSampleDataAction } from "@/app/actions/admin-catalog";
 import { getSettings } from "@/lib/settings";
 
@@ -62,7 +63,7 @@ export default async function AdminProducts({ searchParams }: { searchParams: Pr
                       <Link href={`/admin/products/${p.id}`} className="text-xs text-primary hover:underline">ویرایش</Link>
                       <form action={deleteProductAction}>
                         <input type="hidden" name="id" value={p.id} />
-                        <button className="text-xs text-danger hover:underline">حذف</button>
+                        <ConfirmButton label="حذف" confirmMessage="این محصول برای همیشه حذف شود؟" />
                       </form>
                     </div>
                   </td>

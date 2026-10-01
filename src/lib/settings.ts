@@ -45,7 +45,7 @@ export const SETTING_DEFAULTS = {
   "theme.surface": "255 255 255",
   "theme.background": "248 250 249",
   "theme.text": "23 42 46",
-  "theme.muted": "110 126 130",
+  "theme.muted": "90 106 110", // AA-friendly muted text on light backgrounds
   "theme.border": "226 232 232",
   "theme.success": "22 138 96",
   "theme.warning": "202 138 4",

@@ -3,17 +3,16 @@ import { updateCustomerAction } from "@/app/actions/admin-catalog";
 
 export default async function AdminCustomers({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const q = (await searchParams).q ?? "";
-  const customers = await prisma.user.findMany({
-    where: q ? { role: "CUSTOMER", OR: [{ phone: { contains: q } }, { email: { contains: q } }, { firstName: { contains: q } }, { lastName: { contains: q } }] } : { role: "CUSTOMER" },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    include: { _count: { select: { orders: true } } },
-  });
+  const where = q ? { role: "CUSTOMER", OR: [{ phone: { contains: q } }, { email: { contains: q } }, { firstName: { contains: q } }, { lastName: { contains: q } }] } : { role: "CUSTOMER" };
+  const [total, customers] = await Promise.all([
+    prisma.user.count({ where }),
+    prisma.user.findMany({ where, orderBy: { createdAt: "desc" }, take: 50, include: { _count: { select: { orders: true } } } }),
+  ]);
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <h1 className="font-heading text-xl font-bold">مشتریان ({customers.length})</h1>
+        <h1 className="font-heading text-xl font-bold">مشتریان ({total})</h1>
         <a href={`/api/admin/export?type=customers${q ? `&q=${encodeURIComponent(q)}` : ""}`}
           className="btn-outline ms-auto !py-1.5 !text-sm" download>⬇ دانلود گزارش مشتریان</a>
         <form className="flex gap-2">
@@ -35,7 +34,7 @@ export default async function AdminCustomers({ searchParams }: { searchParams: P
               <input name="phone" defaultValue={c.phone ?? ""} placeholder="موبایل" className="input" dir="ltr" />
               <input name="email" defaultValue={c.email ?? ""} placeholder="ایمیل" className="input" dir="ltr" />
             </div>
-            {c.extra && Object.entries(JSON.parse(c.extra)).filter(([k]) => !["email", "firstName", "lastName", "phone"].includes(k)).map(([k, v]) => (
+            {(() => { try { return Object.entries(JSON.parse(c.extra || "{}")); } catch { return []; } })().filter(([k]) => !["email", "firstName", "lastName", "phone"].includes(k)).map(([k, v]) => (
               <p key={k} className="text-xs text-muted">{k}: {String(v)}</p>
             ))}
             <div className="flex items-center justify-between">

@@ -54,8 +54,8 @@ export function CheckoutForm({ fields, methods, lines, subtotal, moneyOpts, manu
           <legend className="mb-3 font-heading font-bold">روش ارسال</legend>
           <div className="space-y-2">
             {methods.map((m, i) => (
-              <label key={m.id} className="flex cursor-pointer items-center gap-3 rounded-btn border border-borderc p-3 hover:border-primary">
-                <input type="radio" name="shippingMethodId" value={m.id} defaultChecked={i === 0} required className="h-4 w-4" />
+              <label key={m.id} className="flex cursor-pointer items-center gap-3 rounded-btn border border-borderc p-3 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:checked]:font-medium hover:border-primary">
+                <input type="radio" name="shippingMethodId" value={m.id} defaultChecked={i === 0} required className="h-4 w-4 accent-primary" />
                 <span className="flex-1">{m.name}</span>
                 <b className="text-sm text-primary">{m.cost === 0 ? "رایگان" : money(m.cost)}</b>
               </label>

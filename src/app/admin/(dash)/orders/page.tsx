@@ -50,6 +50,17 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
           </tbody>
         </table>
       </div>
+      {total > perPage && (
+        <nav className="flex flex-wrap justify-center gap-2 text-sm" aria-label="صفحه‌بندی سفارش‌ها">
+          {Array.from({ length: Math.ceil(total / perPage) }, (_, i) => i + 1).map((n) => {
+            const qs = new URLSearchParams();
+            if (sp.status) qs.set("status", sp.status);
+            if (n > 1) qs.set("page", String(n));
+            const href = `/admin/orders${qs.toString() ? "?" + qs.toString() : ""}`;
+            return <a key={n} href={href} className={n === page ? "rounded-btn bg-primary px-3 py-1 text-white" : "rounded-btn border border-borderc px-3 py-1 hover:border-primary"}>{n}</a>;
+          })}
+        </nav>
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
 import { adminLogoutAction } from "@/app/actions/auth";
 import { storeName } from "@/lib/settings";
+import { AdminNavLink } from "./AdminNavLink";
 import { backupStatus } from "@/lib/backups";
 
 const NAV = [
@@ -37,11 +38,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 overflow-y-auto border-e border-borderc bg-surface p-3 lg:block">
         <p className="mb-4 px-2 font-heading font-bold text-primary">{name}</p>
         <nav aria-label="مدیریت" className="space-y-0.5 text-sm">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="flex items-center gap-2 rounded-btn px-3 py-2 hover:bg-background">
-              <span aria-hidden>{n.icon}</span>{n.label}
-            </Link>
-          ))}
+          {NAV.map((n) => <AdminNavLink key={n.href} href={n.href} icon={n.icon} label={n.label} />)}
         </nav>
         <div className="mt-6 rounded-card bg-background p-3 text-xs text-muted">
           <p>آخرین پشتیبان: {backup.lastOk ? backup.lastOk.createdAt.toLocaleDateString("fa-IR") : "—"}</p>
@@ -60,7 +57,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </div>
         </header>
         <nav aria-label="مدیریت موبایل" className="flex gap-1 overflow-x-auto border-b border-borderc bg-surface px-2 py-1.5 text-xs lg:hidden">
-          {NAV.map((n) => <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-btn px-2 py-1 hover:bg-background">{n.label}</Link>)}
+          {NAV.map((n) => <AdminNavLink key={n.href} href={n.href} icon={n.icon} label={n.label} />)}
         </nav>
         <main className="flex-1 p-4 lg:p-6">{children}</main>
       </div>

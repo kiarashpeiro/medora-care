@@ -23,20 +23,24 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
   const go = (delta: number) => setIdx((i) => (i + delta + images.length) % images.length);
 
   return (
-    <div className="space-y-3">
-      <div className="relative card aspect-square overflow-hidden">
+    <div className="space-y-3" onKeyDown={(e) => {
+      if (images.length > 1 && e.key === "ArrowLeft") go(1);
+      if (images.length > 1 && e.key === "ArrowRight") go(-1);
+    }}>
+      <div className="relative card aspect-square overflow-hidden" role="group" aria-label={`تصویر ${idx + 1} از ${images.length}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={active.url} alt={active.alt || name} className="h-full w-full cursor-zoom-in object-cover"
+        <img src={active.url} alt={active.alt || name} fetchPriority={idx === 0 ? "high" : undefined}
+          className="h-full w-full cursor-zoom-in object-cover"
           onClick={() => images.length > 1 && go(1)} />
         {images.length > 1 && (
           <>
-            <button type="button" onClick={() => go(-1)} aria-label="تصویر قبلی"
-              className="absolute end-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-lg shadow hover:bg-white">
-              ›
-            </button>
             <button type="button" onClick={() => go(1)} aria-label="تصویر بعدی"
-              className="absolute start-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-lg shadow hover:bg-white">
+              className="absolute end-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-lg shadow hover:bg-white">
               ‹
+            </button>
+            <button type="button" onClick={() => go(-1)} aria-label="تصویر قبلی"
+              className="absolute start-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-lg shadow hover:bg-white">
+              ›
             </button>
             <span className="absolute bottom-2 start-2 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white" dir="ltr">
               {idx + 1} / {images.length}
@@ -46,11 +50,11 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
       </div>
 
       {images.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="تصاویر محصول">
+        <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="تصاویر محصول" tabIndex={0}>
           {images.map((img, i) => (
             <button key={img.url + i} type="button" role="tab" aria-selected={i === idx} aria-label={`تصویر ${i + 1}`}
               onClick={() => setIdx(i)}
-              className={`h-20 w-20 shrink-0 overflow-hidden rounded-card border-2 transition ${i === idx ? "border-primary" : "border-transparent opacity-70 hover:opacity-100"}`}>
+              className={`h-20 w-20 shrink-0 overflow-hidden rounded-card border-2 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${i === idx ? "border-primary" : "border-transparent opacity-70 hover:opacity-100"}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={img.url} alt="" className="h-full w-full object-cover" loading="lazy" />
             </button>

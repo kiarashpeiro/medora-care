@@ -241,20 +241,6 @@ export async function resetPasswordAction(_prev: ActionState | null, formData: F
   return { success: "رمز عبور تغییر کرد؛ وارد شوید" };
 }
 
-export async function changePasswordAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
-  const s = await getSettings();
-  const user = await getSessionUser("customer");
-  if (!user) return { error: "ابتدا وارد شوید" };
-  const current = String(formData.get("current") ?? "");
-  const next = String(formData.get("password") ?? "");
-  if (!(await verifyPassword(current, user.passwordHash))) return { error: "رمز فعلی نادرست است" };
-  const pw = passwordSchemaFor(s).safeParse(next);
-  if (!pw.success) return { error: pw.error.issues[0].message };
-  await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(next) } });
-  await audit({ actorId: user.id, actorLabel: user.phone ?? user.email ?? "", action: "customer.password_changed" });
-  return { success: "رمز عبور به‌روزرسانی شد" };
-}
-
 export async function updateProfileAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
   const user = await getSessionUser("customer");
   if (!user) return { error: "ابتدا وارد شوید" };

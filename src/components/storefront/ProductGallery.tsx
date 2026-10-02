@@ -35,11 +35,11 @@ export function ProductGallery({ images, name }: { images: Img[]; name: string }
         {images.length > 1 && (
           <>
             <button type="button" onClick={() => go(1)} aria-label="تصویر بعدی"
-              className="absolute end-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-lg shadow hover:bg-white">
+              className="absolute end-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-surface/90 text-foreground text-lg shadow-md hover:bg-surface">
               ‹
             </button>
             <button type="button" onClick={() => go(-1)} aria-label="تصویر قبلی"
-              className="absolute start-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-lg shadow hover:bg-white">
+              className="absolute start-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-surface/90 text-foreground text-lg shadow-md hover:bg-surface">
               ›
             </button>
             <span className="absolute bottom-2 start-2 rounded-full bg-black/55 px-2 py-0.5 text-xs text-white" dir="ltr">

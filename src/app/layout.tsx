@@ -23,9 +23,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const dir = locale === "fa" ? "rtl" : "ltr";
   const css = await themeCss();
   return (
-    <html lang={locale} dir={dir}>
+    <html lang={locale} dir={dir} suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: css }} />
+        {/* Apply saved/system theme before first paint (no flash). */}
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem("mc-theme");if(!t)t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}})();` }} />
       </head>
       <body className="bg-background text-foreground font-sans min-h-screen flex flex-col">
         {children}

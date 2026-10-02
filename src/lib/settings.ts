@@ -43,12 +43,12 @@ export const SETTING_DEFAULTS = {
   "theme.secondary": "249 115 108",
   "theme.accent": "240 146 60",
   "theme.surface": "255 255 255",
-  "theme.background": "248 250 249",
+  "theme.background": "249 250 246",
   "theme.text": "23 42 46",
-  "theme.muted": "90 106 110", // AA-friendly muted text on light backgrounds
-  "theme.border": "226 232 232",
-  "theme.success": "22 138 96",
-  "theme.warning": "202 138 4",
+  "theme.muted": "96 110 110", // AA-friendly muted text on light backgrounds
+  "theme.border": "229 233 230",
+  "theme.success": "20 132 92",
+  "theme.warning": "161 98 7",
   "theme.danger": "200 30 60",
   "theme.info": "2 112 186",
   "theme.fontHeading": "Vazirmatn",
@@ -64,7 +64,7 @@ export const SETTING_DEFAULTS = {
   "theme.radiusBtn": "12px",
   "theme.radiusCard": "16px",
   "theme.radiusInput": "10px",
-  "theme.shadowCard": "0 1px 3px rgba(0,0,0,.08), 0 4px 14px rgba(0,0,0,.05)",
+  "theme.shadowCard": "0 1px 2px rgba(12,42,44,.06), 0 6px 20px -6px rgba(12,42,44,.08)",
   "theme.buttonStyle": "solid", // solid | outline
   "theme.logo": "",
   "theme.logoAlt": "",

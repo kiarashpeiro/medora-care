@@ -98,7 +98,7 @@ async function main() {
   await prisma.notificationTemplate.upsert({
     where: { key: "order_confirmation" },
     update: {},
-    create: { key: "order_confirmation", subject: "تایید سفارش {{orderNumber}}", body: "<p>{{customerName}} عزیز، سفارش شما ثبت شد.</p>", isEnabled: true },
+    create: { key: "order_confirmation", subject: "تایید سفارش {{orderNumber}}", body: "سفارش شما تایید شد؛ جزئیات خرید در ادامه آمده است.", isEnabled: true },
   });
   await prisma.notificationTemplate.upsert({
     where: { key: "daily_sales_report" },

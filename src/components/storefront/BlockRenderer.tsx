@@ -44,7 +44,7 @@ async function renderBlock(block: Block, preview: boolean): Promise<React.ReactN
     case "hero": {
       const p = block.props;
       return (
-        <section key={block.id} className={`relative overflow-hidden rounded-card ${cls}`} style={css}>
+        <section key={block.id} className={`hero-glow relative overflow-hidden rounded-card ${cls}`} style={css}>
           <div className="grid min-h-[280px] place-items-center bg-gradient-to-bl from-primary/10 via-transparent to-secondary/10 p-8 text-center md:min-h-[380px]">
             {p.image ? (
               // eslint-disable-next-line @next/next/no-img-element

@@ -6,6 +6,7 @@ import { getSessionUser } from "@/lib/auth";
 import { dict } from "@/lib/i18n";
 import { logoutAction } from "@/app/actions/auth";
 import { LoginModalTrigger } from "./OtpLoginModal";
+import { ThemeToggle } from "./ThemeToggle";
 
 export async function Header() {
   const s = await getSettings();
@@ -18,7 +19,7 @@ export async function Header() {
   const logo = s["theme.logo"] as string;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-borderc bg-surface/95 backdrop-blur">
+    <header className="glass-header sticky top-0 z-40">
       <div className="container-site flex items-center gap-3 py-3">
         <Link href="/" className="flex items-center gap-2 font-heading text-lg font-bold text-primary" aria-label={name}>
           {logo ? (
@@ -47,6 +48,7 @@ export async function Header() {
         </form>
 
         <div className="ms-auto flex items-center gap-2 md:ms-0">
+          <ThemeToggle />
           <Link href="/cart" className="relative rounded-btn p-2 hover:bg-background" aria-label={t.cart}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M6 6h15l-1.5 9h-12z" /><path d="M6 6L5 3H2" /><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /></svg>
             {cartLines.length > 0 && (

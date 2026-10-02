@@ -6,7 +6,7 @@ import { availabilityFor, getStockMap } from "@/lib/catalog";
 import { Price, ProductCardAsync } from "@/components/storefront/ProductCard";
 import { addToCartAction } from "@/app/actions/cart";
 import { dict } from "@/lib/i18n";
-import { buildMetadata, productStructuredData } from "@/lib/seo";
+import { buildMetadata, productStructuredData, breadcrumbStructuredData, siteUrl } from "@/lib/seo";
 import { MountedBlocks } from "@/lib/cms-mounts";
 import { ProductGallery } from "@/components/storefront/ProductGallery";
 import { decodedSlugParam as productSlugFromParams } from "@/lib/slug";
@@ -15,7 +15,7 @@ import { safeJson } from "@/lib/shipping";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const p = await prisma.product.findUnique({ where: { slug: await productSlugFromParams(params) } });
   if (!p) return {};
-  return buildMetadata({ title: p.seoTitle ?? p.name, description: p.seoDescription ?? p.shortDescription });
+  return buildMetadata({ title: p.seoTitle ?? p.name, description: p.seoDescription ?? p.shortDescription, path: `/product/${p.slug}` });
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -58,13 +58,20 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   for (const cv of p.customValues) if (cv.definition.isPublic) specs.push([cv.definition.label, cv.value]);
 
   const downloads = safeJson<{ label: string; url: string }[]>(p.downloads, []);
-  const structured = productStructuredData({
-    name: p.name, description: p.shortDescription, slug: p.slug,
-    images: p.images.map((i) => i.url),
-    price: p.salePrice ?? p.price, currency: s["currency.code"] as string,
-    availability: inStock ? "InStock" : "OutOfStock",
-    brand: p.brand?.name, sku: p.sku,
-  });
+  const structured = [
+    productStructuredData({
+      name: p.name, description: p.shortDescription, slug: p.slug,
+      images: p.images.map((i) => i.url),
+      price: p.salePrice ?? p.price, currency: s["currency.code"] as string,
+      availability: inStock ? "InStock" : "OutOfStock",
+      brand: p.brand?.name, sku: p.sku,
+    }),
+    breadcrumbStructuredData([
+      { name: "خانه", url: siteUrl() },
+      ...(p.category ? [{ name: p.category.name, url: `${siteUrl()}/category/${p.category.slug}` }] : []),
+      { name: p.name, url: `${siteUrl()}/product/${p.slug}` },
+    ]),
+  ];
 
   let related = await prisma.product.findMany({
     where: { status: "PUBLISHED", categoryId: p.categoryId, id: { not: p.id } },

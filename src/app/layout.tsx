@@ -6,14 +6,24 @@ import "@fontsource/vazirmatn/700.css";
 import "./globals.css";
 import { getSettings, storeName } from "@/lib/settings";
 import { themeCss } from "@/lib/theme";
+import { siteUrl } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const name = await storeName();
   const s = await getSettings();
+  const ogImage = (s["seo.ogImage"] as string) || (s["theme.logo"] as string) || undefined;
   return {
+    metadataBase: new URL(siteUrl()),
     title: { default: (s["seo.defaultTitle"] as string) || name, template: `%s | ${name}` },
     description: s["seo.defaultDescription"] as string,
     icons: (s["theme.favicon"] as string) || undefined,
+    openGraph: {
+      siteName: name,
+      locale: "fa_IR",
+      type: "website",
+      images: ogImage ? [{ url: ogImage }] : undefined,
+    },
+    twitter: { card: ogImage ? "summary_large_image" : "summary" },
   };
 }
 

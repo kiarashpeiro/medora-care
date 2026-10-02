@@ -8,7 +8,7 @@ import DOMPurify from "isomorphic-dompurify";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const post = await prisma.blogPost.findUnique({ where: { slug: await decodedSlugParam(params) } });
   if (!post) return {};
-  return buildMetadata({ title: post.seoTitle ?? post.title, description: post.seoDescription ?? post.excerpt });
+  return buildMetadata({ title: post.seoTitle ?? post.title, description: post.seoDescription ?? post.excerpt, path: `/blog/${post.slug}` });
 }
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {

@@ -8,7 +8,7 @@ import { buildMetadata } from "@/lib/seo";
 import { MountedBlocks } from "@/lib/cms-mounts";
 
 export async function generateMetadata() {
-  return buildMetadata({ title: "فروشگاه" });
+  return buildMetadata({ title: "فروشگاه", path: "/shop" });
 }
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;

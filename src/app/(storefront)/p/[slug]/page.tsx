@@ -11,7 +11,7 @@ import type { Block } from "@/lib/blocks";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const page = await prisma.cmsPage.findUnique({ where: { slug: await decodedSlugParam(params) } });
   if (!page) return {};
-  return buildMetadata({ title: page.seoTitle ?? page.title, description: page.seoDescription });
+  return buildMetadata({ title: page.seoTitle ?? page.title, description: page.seoDescription, path: `/p/${page.slug}` });
 }
 
 export default async function CmsPageView({ params }: { params: Promise<{ slug: string }> }) {

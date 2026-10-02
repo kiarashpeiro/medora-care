@@ -26,8 +26,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale} dir={dir} suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: css }} />
-        {/* Apply saved/system theme before first paint (no flash). */}
-        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem("mc-theme");if(!t)t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}})();` }} />
+        {/* Apply saved theme, or follow the visitor's device automatically — before first paint.
+            While following the device (auto), a live listener switches the site when the device theme changes. */}
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var mq=window.matchMedia("(prefers-color-scheme: dark)");function apply(){var s=localStorage.getItem("mc-theme");var t=(s==="dark"||s==="light")?s:(mq.matches?"dark":"light");document.documentElement.dataset.theme=t;}apply();mq.addEventListener("change",apply);}catch(e){}})();` }} />
       </head>
       <body className="bg-background text-foreground font-sans min-h-screen flex flex-col">
         {children}

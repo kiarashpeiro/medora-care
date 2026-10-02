@@ -59,15 +59,15 @@ export async function issueOtp(purpose: OtpPurpose, identifier: string): Promise
   });
 
   if (otpChannel(identifier) === "email") {
-    const expiryMin = Math.max(1, Math.round(cfg.otpExpiryMinutes));
+    // Exact text requested by the store owner; the code is rendered bold/large in the HTML version.
+    const text = `سلام\nکد تایید یکبار مصرف شما ${code} است`;
     const sent = await sendTemplateEmail(
       "otp",
       identifier,
       { code },
-      {
-        subject: `کد ورود شما: ${code}`,
-        body: `<p>سلام،</p><p>کد تایید یکبارمصرف شما برای ورود:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px" dir="ltr">${code}</p><p>این کد تا ${expiryMin} دقیقه معتبر است؛ آن را با کسی به اشتراک نگذارید.</p>`,
-      },
+      { subject: `کد ورود شما: ${code}`, body: text },
+      undefined,
+      code,
     );
     if (!sent.ok) return { ok: false, error: "EMAIL_FAILED" };
     return { ok: true };

@@ -6,9 +6,14 @@
  */
 import { promises as fs } from "fs";
 import path from "path";
+import dns from "dns";
 import { prisma } from "@/lib/db";
 import { emailSettings, getSettings, storeName } from "@/lib/settings";
 import { formatMoney } from "@/lib/money";
+
+// Some hosts have broken IPv6 routes to mail providers — prefer IPv4 for all
+// outbound connections in this process (local SQLite/API calls unaffected).
+dns.setDefaultResultOrder("ipv4first");
 
 export type TemplateVars = Record<string, string>;
 
@@ -28,6 +33,10 @@ async function deliver(to: string, subject: string, text: string, attachments?: 
       port: cfg.port,
       secure: cfg.secure,
       auth: cfg.user ? { user: cfg.user, pass: cfg.pass } : undefined,
+      connectionTimeout: 60_000,
+      greetingTimeout: 30_000,
+      socketTimeout: 90_000,
+      tls: { rejectUnauthorized: true },
     });
     await transport.sendMail({
       from: `"${cfg.fromName}" <${cfg.fromEmail}>`,

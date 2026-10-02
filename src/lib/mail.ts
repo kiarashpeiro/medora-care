@@ -23,6 +23,20 @@ export function renderTemplate(body: string, vars: TemplateVars): string {
   return body.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key) => vars[key] ?? "");
 }
 
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** Minimal RTL wrapper so Persian plain-text emails display correctly in Gmail. */
+function rtlWrap(text: string): string {
+  return (
+    `<!doctype html><html dir="rtl" lang="fa"><body style="margin:0;padding:24px;background:#f6f8f8">` +
+    `<div dir="rtl" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:24px;` +
+    `font-family:Tahoma,Vazirmatn,Arial,sans-serif;font-size:14px;line-height:2;color:#172a2e;white-space:pre-wrap">` +
+    `${escapeHtml(text)}</div></body></html>`
+  );
+}
+
 async function deliver(to: string, subject: string, text: string, attachments?: MailAttachment[]): Promise<void> {
   const all = await getSettings();
   const cfg = emailSettings(all);
@@ -44,6 +58,7 @@ async function deliver(to: string, subject: string, text: string, attachments?: 
       to,
       subject,
       text,
+      html: rtlWrap(text),
       attachments: attachments?.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType })),
     });
     return;

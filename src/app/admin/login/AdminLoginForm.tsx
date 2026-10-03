@@ -23,7 +23,6 @@ export function AdminLoginForm({ storeName, siteKey }: { storeName: string; site
         <input id="password" name="password" type="password" required autoComplete="current-password" className="input" dir="ltr" />
       </div>
       <TurnstileWidget siteKey={siteKey ?? ""} onToken={(t) => setToken(t)} resetSignal={resetSignal} />
-      <input type="hidden" name="cf-turnstile-response" value={token} />
       <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
       <input type="hidden" name="ts" value={formTs} />
       <SubmitButton label="ورود به پنل مدیریت" pending={pending} />

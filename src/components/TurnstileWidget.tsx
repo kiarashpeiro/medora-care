@@ -1,7 +1,9 @@
 "use client";
 
-/** Cloudflare Turnstile widget (explicit render). Renders only when a siteKey
- *  is provided; otherwise nothing (server skips verification when unconfigured). */
+/** Cloudflare Turnstile widget (explicit render) with graceful degradation:
+ *  if the challenge script can't load (common on some Iran routes), it marks
+ *  itself "unavailable" after 8s so the server can fail open. Renders only
+ *  when a siteKey is provided; otherwise nothing. */
 import { useEffect, useRef, useState } from "react";
 
 declare global {
@@ -17,20 +19,18 @@ declare global {
 const SCRIPT_ID = "cf-turnstile-script";
 let loadPromise: Promise<void> | null = null;
 
-function loadTurnstile(): Promise<void> {
+function loadTurnstile(timeoutMs = 8000): Promise<void> {
   if (typeof window !== "undefined" && window.turnstile) return Promise.resolve();
   if (loadPromise) return loadPromise;
   loadPromise = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("load-timeout")), timeoutMs);
     const s = document.createElement("script");
     s.id = SCRIPT_ID;
     s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
     s.async = true;
     s.defer = true;
-    s.onload = () => resolve();
-    s.onerror = () => {
-      loadPromise = null;
-      reject(new Error("load-failed"));
-    };
+    s.onload = () => { clearTimeout(timer); resolve(); };
+    s.onerror = () => { clearTimeout(timer); loadPromise = null; reject(new Error("load-failed")); };
     document.head.appendChild(s);
   });
   return loadPromise;
@@ -62,10 +62,13 @@ export function TurnstileWidget({
           theme: document.documentElement.dataset.theme === "dark" ? "dark" : "auto",
           callback: (t: string) => tokenCb.current(t),
           "expired-callback": () => tokenCb.current(""),
-          "error-callback": () => tokenCb.current(""),
+          "error-callback": () => { tokenCb.current("unavailable"); setFailed(true); },
         });
       })
-      .catch(() => setFailed(true));
+      .catch(() => {
+        setFailed(true);
+        tokenCb.current("unavailable"); // server fails open when CF is unreachable
+      });
     return () => {
       cancelled = true;
       if (widgetId && window.turnstile) {
@@ -82,8 +85,12 @@ export function TurnstileWidget({
   }, [resetSignal]);
 
   if (!siteKey) return null;
-  if (failed) {
-    return <p className="text-[11px] text-warning">تأیید انسانی بارگذاری نشد — در صورت مشکل صفحه را دوباره باز کنید.</p>;
-  }
-  return <div ref={holder} className="my-1" />;
+  return (
+    <div>
+      {/* "unavailable" tells the server the widget couldn't load here (graceful fail-open). */}
+      <input type="hidden" name="cf-turnstile-response" value={failed ? "unavailable" : undefined} />
+      {failed && <p className="text-[11px] text-warning">تأیید انسانی در دسترس نیست — می‌توانید ادامه دهید.</p>}
+      <div ref={holder} className="my-1" />
+    </div>
+  );
 }

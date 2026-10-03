@@ -95,7 +95,6 @@ export function OtpLoginModal({ siteKey }: { siteKey?: string }) {
                 placeholder="09xxxxxxxxx یا you@example.com" className="input" />
             </div>
             <TurnstileWidget siteKey={siteKey ?? ""} onToken={(t) => setToken(t)} resetSignal={resetSignal} />
-            <input type="hidden" name="cf-turnstile-response" value={token} />
             <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
             <input type="hidden" name="ts" value={formTs} />
             {err && <p role="alert" className="text-xs text-danger">{err}</p>}

@@ -22,7 +22,6 @@ export function ForgotForm({ siteKey }: { siteKey?: string }) {
           <input id="phone" name="phone" required inputMode="tel" placeholder="09xxxxxxxxx" className="input" dir="ltr" defaultValue={showReset ? state?.phone : ""} />
         </div>
         {!showReset && <TurnstileWidget siteKey={siteKey ?? ""} onToken={(t) => setToken(t)} />}
-        {!showReset && <input type="hidden" name="cf-turnstile-response" value={token} />}
         <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         <input type="hidden" name="ts" value={formTs} />
         {!showReset && <SubmitButton label="ارسال کد بازیابی" pending={pending} />}

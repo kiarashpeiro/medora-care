@@ -7,7 +7,7 @@
  * account for that phone (created on first use); wrong code → "کد تایید
  * اشتباه است". Opens from any trigger via window event "medora:open-login".
  */
-import { useEffect, useRef, useState, useActionState } from "react";
+import { useCallback, useEffect, useRef, useState, useActionState } from "react";
 import { useRouter } from "next/navigation";
 import { requestLoginOtpAction, verifyLoginOtpAction, resendLoginOtpAction } from "@/app/actions/auth";
 import { CaptchaChallenge } from "@/components/CaptchaChallenge";
@@ -19,12 +19,21 @@ export function OtpLoginModal({ initialCt }: { initialCt: string }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("");
+  const [ct, setCt] = useState(initialCt);
   const [resetSignal, setResetSignal] = useState(0);
   const formTs = Date.now();
   const boxRef = useRef<HTMLDivElement>(null);
 
+  const newChallenge = useCallback(async () => {
+    try {
+      const r = await fetch("/api/captcha/new");
+      const j = await r.json();
+      if (j.ct) setCt(j.ct);
+    } catch { /* keep old */ }
+  }, []);
+
   useEffect(() => {
-    const openIt = () => { setStep("phone"); setOpen(true); };
+    const openIt = () => { setStep("phone"); setOpen(true); void newChallenge(); };
     window.addEventListener("medora:open-login", openIt);
     return () => window.removeEventListener("medora:open-login", openIt);
   }, []);
@@ -49,6 +58,7 @@ export function OtpLoginModal({ initialCt }: { initialCt: string }) {
   }, null);
   const [reqState, reqAction, reqPending] = useActionState(async (prev: unknown, fd: FormData) => {
     const res = await requestLoginOtpAction(null, fd);
+    if (res.error) void newChallenge(); // fresh challenge after every failed attempt
     if (res.pendingVerify && res.phone) { setPhone(res.phone); setStep("otp"); setSeconds(120); }
     return res;
   }, null);
@@ -92,7 +102,7 @@ export function OtpLoginModal({ initialCt }: { initialCt: string }) {
               <input id="login-identifier" name="identifier" required dir="ltr" autoComplete="username" autoFocus
                 placeholder="09xxxxxxxxx یا you@example.com" className="input" />
             </div>
-            <CaptchaChallenge initialCt={initialCt} />
+            <CaptchaChallenge initialCt={ct} />
             <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
             <input type="hidden" name="ts" value={formTs} />
             {err && <p role="alert" className="text-xs text-danger">{err}</p>}

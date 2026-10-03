@@ -10,14 +10,18 @@
 import { useEffect, useRef, useState, useActionState } from "react";
 import { useRouter } from "next/navigation";
 import { requestLoginOtpAction, verifyLoginOtpAction, resendLoginOtpAction } from "@/app/actions/auth";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 
 type Step = "phone" | "otp";
 
-export function OtpLoginModal() {
+export function OtpLoginModal({ siteKey }: { siteKey?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("");
+  const [token, setToken] = useState("");
+  const [resetSignal, setResetSignal] = useState(0);
+  const formTs = Date.now();
   const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -47,6 +51,7 @@ export function OtpLoginModal() {
   const [reqState, reqAction, reqPending] = useActionState(async (prev: unknown, fd: FormData) => {
     const res = await requestLoginOtpAction(null, fd);
     if (res.pendingVerify && res.phone) { setPhone(res.phone); setStep("otp"); setSeconds(120); }
+    setResetSignal((n) => n + 1);
     return res;
   }, null);
   const [resendState, resendAction, resendPending] = useActionState(async (prev: unknown, fd: FormData) => {
@@ -89,6 +94,10 @@ export function OtpLoginModal() {
               <input id="login-identifier" name="identifier" required dir="ltr" autoComplete="username" autoFocus
                 placeholder="09xxxxxxxxx یا you@example.com" className="input" />
             </div>
+            <TurnstileWidget siteKey={siteKey ?? ""} onToken={(t) => setToken(t)} resetSignal={resetSignal} />
+            <input type="hidden" name="cf-turnstile-response" value={token} />
+            <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+            <input type="hidden" name="ts" value={formTs} />
             {err && <p role="alert" className="text-xs text-danger">{err}</p>}
             <button type="submit" disabled={reqPending} className="btn-primary w-full !py-2.5 disabled:opacity-60">
               {reqPending ? "در حال ارسال…" : "دریافت کد تایید"}

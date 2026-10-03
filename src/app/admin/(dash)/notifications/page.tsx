@@ -7,6 +7,7 @@ const KEYS = [
   "email.smtpHost", "email.smtpPort", "email.smtpSecure", "email.smtpUser", "email.smtpPass",
   "email.fromName", "email.fromEmail", "email.replyTo",
   "email.orderConfirmationEnabled", "email.dailyReportEnabled", "email.dailyReportTime", "email.dailyReportRecipient",
+  "turnstile.siteKey", "turnstile.secretKey",
 ];
 
 export default async function AdminNotifications() {
@@ -23,6 +24,13 @@ export default async function AdminNotifications() {
         <input type="hidden" name="__type_email.smtpSecure" value="bool" />
         <input type="hidden" name="__type_email.orderConfirmationEnabled" value="bool" />
         <input type="hidden" name="__type_email.dailyReportEnabled" value="bool" />
+        <h2 className="font-bold">Cloudflare Turnstile (تأیید انسانی)</h2>
+        <p className="text-xs text-muted">کلیدها را از داشبورد Cloudflare ← Turnstile بگیرید. تا وقتی Secret خالی باشد، کپچا روی فرم‌های ورود غیرفعال است.</p>
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <Field k="turnstile.siteKey" label="Site Key" value={s} dir="ltr" />
+          <Field k="turnstile.secretKey" label="Secret Key" value={s} dir="ltr" type="password" />
+        </div>
+
         <h2 className="font-bold">تنظیمات SMTP</h2>
         <p className="text-xs text-muted">اگر SMTP پیکربندی نشود، ایمیل‌ها به‌جای ارسال در پوشه dev-emails ذخیره می‌شوند. رمز عبور هرگز به مرورگر ارسال نمی‌شود.</p>
         <div className="grid gap-3 text-sm sm:grid-cols-3">

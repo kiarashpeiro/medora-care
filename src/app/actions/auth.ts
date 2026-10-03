@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { hashPassword, verifyPassword, generateToken, sha256 } from "@/lib/crypto";
 import { createSession, destroySession, destroyAllSessions, getSessionUser, clientIpFromHeaders, requireAdmin } from "@/lib/auth";
 import { issueOtp, verifyOtp } from "@/lib/otp";
+import { verifyTurnstileToken } from "@/lib/turnstile";
 import { rateLimit } from "@/lib/rate-limit";
 import { getSettings } from "@/lib/settings";
 import { normalizeIranMobile, isValidEmail } from "@/lib/iran";
@@ -17,6 +18,22 @@ export type ActionState = { error?: string; success?: string; pendingVerify?: bo
 async function ipUa() {
   const h = await headers();
   return { ip: clientIpFromHeaders(h), userAgent: h.get("user-agent") ?? undefined };
+}
+
+/** Anti-bot guard: honeypot field + minimum form-fill time. Generic and silent. */
+function botGuard(formData: FormData): ActionState | null {
+  if (String(formData.get("website") ?? "")) return { error: "خطا در اعتبارسنجی؛ دوباره تلاش کنید" };
+  const ts = Number(formData.get("ts") ?? 0);
+  if (ts && Date.now() - ts < 1200) return { error: "خطا در اعتبارسنجی؛ دوباره تلاش کنید" };
+  return null;
+}
+
+async function captchaGuard(formData: FormData, ip?: string): Promise<ActionState | null> {
+  const res = await verifyTurnstileToken(String(formData.get("cf-turnstile-response") ?? ""), ip);
+  if (res.ok) return null;
+  if (res.error === "CAPTCHA_MISSING") return { error: "لطفاً تأیید انسانی (کپچا) را کامل کنید" };
+  if (res.error === "CAPTCHA_UNREACHABLE") return { error: "تأیید انسانی در دسترس نیست؛ دوباره تلاش کنید" };
+  return { error: "تأیید انسانی ناموفق بود؛ دوباره تلاش کنید" };
 }
 
 const passwordSchemaFor = (s: Awaited<ReturnType<typeof getSettings>>) => {
@@ -37,6 +54,8 @@ export async function registerAction(_prev: ActionState | null, formData: FormDa
   // Per-IP throttling: registration is open to the internet.
   const ipLimit = await rateLimit(`register:ip:${ip}`, 10, 3600);
   if (!ipLimit.allowed) return { error: `تلاش‌های زیاد؛ لطفاً ${ipLimit.retryAfterSec} ثانیه دیگر تلاش کنید` };
+  const guard = botGuard(formData);
+  if (guard) return guard;
   const phoneRaw = String(formData.get("phone") ?? "");
   const phone = normalizeIranMobile(phoneRaw);
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -107,8 +126,13 @@ async function loginIdentifierFrom(formData: FormData): Promise<string | null> {
 
 /** Floating login modal — step 1: send an OTP to the phone OR email (no account changes yet). */
 export async function requestLoginOtpAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const guard = botGuard(formData);
+  if (guard) return guard;
   const identifier = await loginIdentifierFrom(formData);
   if (!identifier) return { error: "شماره موبایل یا ایمیل معتبر وارد کنید" };
+  const { ip } = await ipUa();
+  const captcha = await captchaGuard(formData, ip);
+  if (captcha) return captcha;
   const res = await issueOtp("LOGIN", identifier);
   if (!res.ok) {
     if (res.error === "RESEND_COOLDOWN") return { error: `کد قبلی هنوز معتبر است؛ لطفاً ${res.retryAfterSec} ثانیه صبر کنید`, pendingVerify: true, phone: identifier };
@@ -185,6 +209,8 @@ export async function loginAction(_prev: ActionState | null, formData: FormData)
   // Per-IP throttle on top of the per-account lock (internet-wide scanners).
   const ipLimit = await rateLimit(`login:ip:${ip}`, 30, Number(s["security.loginLockMinutes"] ?? 15) * 60);
   if (!ipLimit.allowed) return { error: `تلاش‌های ناموفق زیاد؛ ${ipLimit.retryAfterSec} ثانیه دیگر تلاش کنید` };
+  const captcha = await captchaGuard(formData, ip);
+  if (captcha) return captcha;
 
   const user = await prisma.user.findFirst({ where: { OR: [{ phone: phone ?? "___" }, { email: email ?? "___" }] } });
   const valid = user && user.isActive && (await verifyPassword(password, user.passwordHash));
@@ -218,6 +244,11 @@ export async function adminLogoutAction() {
 
 /** Forgot password → OTP → reset (single-use code). */
 export async function forgotPasswordAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
+  const guard = botGuard(formData);
+  if (guard) return guard;
+  const { ip } = await ipUa();
+  const captcha = await captchaGuard(formData, ip);
+  if (captcha) return captcha;
   const phone = normalizeIranMobile(String(formData.get("phone") ?? ""));
   if (!phone) return { error: "شماره موبایل معتبر وارد کنید" };
   const user = await prisma.user.findUnique({ where: { phone } });

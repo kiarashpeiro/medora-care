@@ -38,7 +38,7 @@ export default async function StorefrontLayout({ children }: { children: React.R
       <Header />
       <main className="container-site flex-1 py-6">{children}</main>
       <Footer />
-      <OtpLoginModal />
+      <OtpLoginModal siteKey={String(s["turnstile.siteKey"] ?? "")} />
       <CookieConsent />
     </>
   );

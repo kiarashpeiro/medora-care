@@ -132,6 +132,8 @@ export const SETTING_DEFAULTS = {
   "email.dailyReportEnabled": true,
   "email.dailyReportTime": "23:30", // Asia/Tehran
   "email.dailyReportRecipient": "", // falls back to admin email
+  "turnstile.siteKey": "", // Cloudflare Turnstile widget — empty = captcha off
+  "turnstile.secretKey": "",
   "email.dailyReportFormat": "html",
 
   // Payments

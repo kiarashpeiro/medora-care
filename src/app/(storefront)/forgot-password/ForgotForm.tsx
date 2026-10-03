@@ -1,12 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { forgotPasswordAction, resetPasswordAction } from "@/app/actions/auth";
 import { Alert, SubmitButton } from "@/components/FormBits";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import Link from "next/link";
 
-export function ForgotForm() {
+export function ForgotForm({ siteKey }: { siteKey?: string }) {
   const [state, action, pending] = useActionState(forgotPasswordAction, null);
+  const [token, setToken] = useState("");
+  const [formTs] = useState(() => Date.now());
   const [rState, rAction, rPending] = useActionState(resetPasswordAction, null);
   const showReset = state?.pendingReset;
 
@@ -18,6 +21,10 @@ export function ForgotForm() {
           <label className="label" htmlFor="phone">شماره موبایل ثبت‌شده</label>
           <input id="phone" name="phone" required inputMode="tel" placeholder="09xxxxxxxxx" className="input" dir="ltr" defaultValue={showReset ? state?.phone : ""} />
         </div>
+        {!showReset && <TurnstileWidget siteKey={siteKey ?? ""} onToken={(t) => setToken(t)} />}
+        {!showReset && <input type="hidden" name="cf-turnstile-response" value={token} />}
+        <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+        <input type="hidden" name="ts" value={formTs} />
         {!showReset && <SubmitButton label="ارسال کد بازیابی" pending={pending} />}
       </form>
 

@@ -1,12 +1,16 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { loginAction } from "@/app/actions/auth";
 import { Alert, SubmitButton } from "@/components/FormBits";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 
-export function LoginForm() {
+export function LoginForm({ siteKey }: { siteKey?: string }) {
   const [state, action, pending] = useActionState(loginAction, null);
+  const [token, setToken] = useState("");
+  const [resetSignal, setResetSignal] = useState(0);
+  const formTs = Date.now();
   return (
     <div className="card p-6">
       <h1 className="mb-5 text-center font-heading text-xl font-bold">ورود به حساب</h1>
@@ -20,6 +24,10 @@ export function LoginForm() {
           <label className="label" htmlFor="password">رمز عبور</label>
           <input id="password" name="password" type="password" required autoComplete="current-password" className="input" dir="ltr" />
         </div>
+        <TurnstileWidget siteKey={siteKey ?? ""} onToken={(t) => setToken(t)} resetSignal={resetSignal} />
+        <input type="hidden" name="cf-turnstile-response" value={token} />
+        <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+        <input type="hidden" name="ts" value={formTs} />
         <SubmitButton label="ورود" pending={pending} />
       </form>
       <div className="mt-4 flex justify-between text-sm">

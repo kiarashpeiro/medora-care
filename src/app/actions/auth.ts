@@ -33,6 +33,10 @@ const passwordSchemaFor = (s: Awaited<ReturnType<typeof getSettings>>) => {
 /** Register: create account (unverified) → send OTP → verify page. */
 export async function registerAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
   const s = await getSettings();
+  const { ip } = await ipUa();
+  // Per-IP throttling: registration is open to the internet.
+  const ipLimit = await rateLimit(`register:ip:${ip}`, 10, 3600);
+  if (!ipLimit.allowed) return { error: `تلاش‌های زیاد؛ لطفاً ${ipLimit.retryAfterSec} ثانیه دیگر تلاش کنید` };
   const phoneRaw = String(formData.get("phone") ?? "");
   const phone = normalizeIranMobile(phoneRaw);
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -178,6 +182,9 @@ export async function loginAction(_prev: ActionState | null, formData: FormData)
 
   const limited = await rateLimit(`login:${identifier}`, Number(s["security.maxLoginAttempts"] ?? 10), Number(s["security.loginLockMinutes"] ?? 15) * 60);
   if (!limited.allowed) return { error: `تلاش‌های ناموفق زیاد؛ ${limited.retryAfterSec} ثانیه دیگر تلاش کنید` };
+  // Per-IP throttle on top of the per-account lock (internet-wide scanners).
+  const ipLimit = await rateLimit(`login:ip:${ip}`, 30, Number(s["security.loginLockMinutes"] ?? 15) * 60);
+  if (!ipLimit.allowed) return { error: `تلاش‌های ناموفق زیاد؛ ${ipLimit.retryAfterSec} ثانیه دیگر تلاش کنید` };
 
   const user = await prisma.user.findFirst({ where: { OR: [{ phone: phone ?? "___" }, { email: email ?? "___" }] } });
   const valid = user && user.isActive && (await verifyPassword(password, user.passwordHash));

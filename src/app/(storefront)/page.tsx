@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { headers } from "next/headers";
 import { BlockRenderer } from "@/components/storefront/BlockRenderer";
 import type { Block } from "@/lib/blocks";
 import { safeJson } from "@/lib/shipping";
@@ -9,6 +10,7 @@ export async function generateMetadata() {
 }
 
 export default async function HomePage() {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const structured = await homeStructuredData();
   const page = await prisma.cmsPage.findUnique({ where: { slug: "home" } });
   const blocks: Block[] = safeJson<Block[]>(
@@ -17,7 +19,7 @@ export default async function HomePage() {
   );
   return (
     <div className="space-y-6">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured) }} />
+      <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: JSON.stringify(structured) }} />
       <BlockRenderer blocks={blocks} />
     </div>
   );

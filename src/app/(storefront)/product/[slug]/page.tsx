@@ -6,6 +6,7 @@ import { availabilityFor, getStockMap } from "@/lib/catalog";
 import { Price, ProductCardAsync } from "@/components/storefront/ProductCard";
 import { addToCartAction } from "@/app/actions/cart";
 import { dict } from "@/lib/i18n";
+import { headers } from "next/headers";
 import { buildMetadata, productStructuredData, breadcrumbStructuredData, siteUrl } from "@/lib/seo";
 import { MountedBlocks } from "@/lib/cms-mounts";
 import { ProductGallery } from "@/components/storefront/ProductGallery";
@@ -85,11 +86,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     });
   }
   const relatedStock = await getStockMap(related.map((r) => r.id));
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
     <div>
       <MountedBlocks route="product" position="top" />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structured) }} />
+      <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: JSON.stringify(structured) }} />
       <nav aria-label="breadcrumb" className="mb-4 text-sm text-muted">
         <Link href="/" className="hover:text-primary">خانه</Link> /{" "}
         {p.category && <Link href={`/category/${p.category.slug}`} className="hover:text-primary">{p.category.name}</Link>} /{" "}

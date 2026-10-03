@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { headers } from "next/headers";
 import { getSettings } from "@/lib/settings";
 import { availabilityFor, searchProducts } from "@/lib/catalog";
 import { ProductCardAsync } from "@/components/storefront/ProductCard";
@@ -19,13 +20,14 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
   if (!cat || !cat.isActive) notFound();
 
   const { products } = await searchProducts({ categoryId: cat.id, perPage: 24 });
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const crumbs = breadcrumbStructuredData([
     { name: "خانه", url: siteUrl() },
     { name: cat.name, url: `${siteUrl()}/category/${cat.slug}` },
   ]);
   return (
     <div>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(crumbs) }} />
+      <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: JSON.stringify(crumbs) }} />
       <MountedBlocks route="category" position="top" />
       <nav aria-label="breadcrumb" className="mb-4 text-sm text-muted">
         <a href="/" className="hover:text-primary">خانه</a> / <span className="text-foreground">{cat.name}</span>

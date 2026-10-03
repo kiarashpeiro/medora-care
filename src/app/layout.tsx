@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import "@fontsource/vazirmatn/400.css";
 import "@fontsource/vazirmatn/500.css";
 import "@fontsource/vazirmatn/600.css";
@@ -32,13 +33,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = (s["general.defaultLanguage"] as string) || "fa";
   const dir = locale === "fa" ? "rtl" : "ltr";
   const css = await themeCss();
+  // Per-request nonce stamped by src/middleware.ts (nonce-based CSP).
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang={locale} dir={dir} suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: css }} />
         {/* Apply saved theme, or follow the visitor's device automatically — before first paint.
             While following the device (auto), a live listener switches the site when the device theme changes. */}
-        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var mq=window.matchMedia("(prefers-color-scheme: dark)");function apply(){var s=localStorage.getItem("mc-theme");var t=(s==="dark"||s==="light")?s:(mq.matches?"dark":"light");document.documentElement.dataset.theme=t;}apply();mq.addEventListener("change",apply);}catch(e){}})();` }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: `(function(){try{var mq=window.matchMedia("(prefers-color-scheme: dark)");function apply(){var s=localStorage.getItem("mc-theme");var t=(s==="dark"||s==="light")?s:(mq.matches?"dark":"light");document.documentElement.dataset.theme=t;}apply();mq.addEventListener("change",apply);}catch(e){}})();` }} />
       </head>
       <body className="bg-background text-foreground font-sans min-h-screen flex flex-col">
         {children}

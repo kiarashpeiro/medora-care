@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { hashPassword, verifyPassword, generateToken, sha256 } from "@/lib/crypto";
 import { createSession, destroySession, destroyAllSessions, getSessionUser, clientIpFromHeaders, requireAdmin } from "@/lib/auth";
 import { issueOtp, verifyOtp } from "@/lib/otp";
-import { verifyTurnstileToken } from "@/lib/turnstile";
+import { verifyCaptcha } from "@/lib/captcha";
 import { rateLimit } from "@/lib/rate-limit";
 import { getSettings } from "@/lib/settings";
 import { normalizeIranMobile, isValidEmail } from "@/lib/iran";
@@ -28,12 +28,11 @@ function botGuard(formData: FormData): ActionState | null {
   return null;
 }
 
-async function captchaGuard(formData: FormData, ip?: string): Promise<ActionState | null> {
-  const res = await verifyTurnstileToken(String(formData.get("cf-turnstile-response") ?? ""), ip);
-  if (res.ok) return null;
-  if (res.error === "CAPTCHA_MISSING") return { error: "لطفاً تأیید انسانی (کپچا) را کامل کنید" };
-  if (res.error === "CAPTCHA_UNREACHABLE") return { error: "تأیید انسانی در دسترس نیست؛ دوباره تلاش کنید" };
-  return { error: "تأیید انسانی ناموفق بود؛ دوباره تلاش کنید" };
+async function captchaGuard(formData: FormData): Promise<ActionState | null> {
+  const ct = String(formData.get("captchaCt") ?? "");
+  const answer = String(formData.get("captchaAnswer") ?? "");
+  if (!verifyCaptcha(ct, answer)) return { error: "کد امنیتی اشتباه است" };
+  return null;
 }
 
 const passwordSchemaFor = (s: Awaited<ReturnType<typeof getSettings>>) => {
@@ -131,7 +130,7 @@ export async function requestLoginOtpAction(_prev: ActionState | null, formData:
   const identifier = await loginIdentifierFrom(formData);
   if (!identifier) return { error: "شماره موبایل یا ایمیل معتبر وارد کنید" };
   const { ip } = await ipUa();
-  const captcha = await captchaGuard(formData, ip);
+  const captcha = await captchaGuard(formData);
   if (captcha) return captcha;
   const res = await issueOtp("LOGIN", identifier);
   if (!res.ok) {
@@ -209,7 +208,7 @@ export async function loginAction(_prev: ActionState | null, formData: FormData)
   // Per-IP throttle on top of the per-account lock (internet-wide scanners).
   const ipLimit = await rateLimit(`login:ip:${ip}`, 30, Number(s["security.loginLockMinutes"] ?? 15) * 60);
   if (!ipLimit.allowed) return { error: `تلاش‌های ناموفق زیاد؛ ${ipLimit.retryAfterSec} ثانیه دیگر تلاش کنید` };
-  const captcha = await captchaGuard(formData, ip);
+  const captcha = await captchaGuard(formData);
   if (captcha) return captcha;
 
   const user = await prisma.user.findFirst({ where: { OR: [{ phone: phone ?? "___" }, { email: email ?? "___" }] } });
@@ -247,7 +246,7 @@ export async function forgotPasswordAction(_prev: ActionState | null, formData: 
   const guard = botGuard(formData);
   if (guard) return guard;
   const { ip } = await ipUa();
-  const captcha = await captchaGuard(formData, ip);
+  const captcha = await captchaGuard(formData);
   if (captcha) return captcha;
   const phone = normalizeIranMobile(String(formData.get("phone") ?? ""));
   if (!phone) return { error: "شماره موبایل معتبر وارد کنید" };

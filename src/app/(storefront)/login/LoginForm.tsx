@@ -1,15 +1,13 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import Link from "next/link";
 import { loginAction } from "@/app/actions/auth";
 import { Alert, SubmitButton } from "@/components/FormBits";
-import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { CaptchaChallenge } from "@/components/CaptchaChallenge";
 
-export function LoginForm({ siteKey }: { siteKey?: string }) {
+export function LoginForm({ initialCt }: { initialCt: string }) {
   const [state, action, pending] = useActionState(loginAction, null);
-  const [token, setToken] = useState("");
-  const [resetSignal, setResetSignal] = useState(0);
   const formTs = Date.now();
   return (
     <div className="card p-6">
@@ -24,7 +22,7 @@ export function LoginForm({ siteKey }: { siteKey?: string }) {
           <label className="label" htmlFor="password">رمز عبور</label>
           <input id="password" name="password" type="password" required autoComplete="current-password" className="input" dir="ltr" />
         </div>
-        <TurnstileWidget siteKey={siteKey ?? ""} onToken={(t) => setToken(t)} resetSignal={resetSignal} />
+        <CaptchaChallenge initialCt={initialCt} />
         <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         <input type="hidden" name="ts" value={formTs} />
         <SubmitButton label="ورود" pending={pending} />

@@ -10,17 +10,15 @@
 import { useEffect, useRef, useState, useActionState } from "react";
 import { useRouter } from "next/navigation";
 import { requestLoginOtpAction, verifyLoginOtpAction, resendLoginOtpAction } from "@/app/actions/auth";
-import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { CaptchaChallenge } from "@/components/CaptchaChallenge";
 
 type Step = "phone" | "otp";
 
-export function OtpLoginModal({ siteKey }: { siteKey?: string }) {
+export function OtpLoginModal({ initialCt }: { initialCt: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("");
-  const [token, setToken] = useState("");
-  const [widgetReady, setWidgetReady] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
   const formTs = Date.now();
   const boxRef = useRef<HTMLDivElement>(null);
@@ -52,7 +50,6 @@ export function OtpLoginModal({ siteKey }: { siteKey?: string }) {
   const [reqState, reqAction, reqPending] = useActionState(async (prev: unknown, fd: FormData) => {
     const res = await requestLoginOtpAction(null, fd);
     if (res.pendingVerify && res.phone) { setPhone(res.phone); setStep("otp"); setSeconds(120); }
-    setResetSignal((n) => n + 1);
     return res;
   }, null);
   const [resendState, resendAction, resendPending] = useActionState(async (prev: unknown, fd: FormData) => {
@@ -95,14 +92,12 @@ export function OtpLoginModal({ siteKey }: { siteKey?: string }) {
               <input id="login-identifier" name="identifier" required dir="ltr" autoComplete="username" autoFocus
                 placeholder="09xxxxxxxxx یا you@example.com" className="input" />
             </div>
-            <TurnstileWidget siteKey={siteKey ?? ""} onToken={(t) => setToken(t)} onReady={() => setWidgetReady(true)} resetSignal={resetSignal} />
-            <input type="hidden" name="cf-turnstile-response" value={token} />
+            <CaptchaChallenge initialCt={initialCt} />
             <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
             <input type="hidden" name="ts" value={formTs} />
             {err && <p role="alert" className="text-xs text-danger">{err}</p>}
-            <button type="submit" disabled={reqPending || (Boolean(siteKey) && !widgetReady && token !== "unavailable")}
-              className="btn-primary w-full !py-2.5 disabled:opacity-60">
-              {reqPending ? "در حال ارسال…" : !siteKey || widgetReady || token === "unavailable" ? "دریافت کد تایید" : "در حال آماده‌سازی تأیید…"}
+            <button type="submit" disabled={reqPending} className="btn-primary w-full !py-2.5 disabled:opacity-60">
+              {reqPending ? "در حال ارسال…" : "دریافت کد تایید"}
             </button>
             <p className="text-center text-[11px] text-muted">کد تایید از طریق پیامک یا ایمیل ارسال می‌شود · <a href="/p/terms" className="text-primary hover:underline">قوانین</a></p>
           </form>

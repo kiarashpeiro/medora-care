@@ -39,9 +39,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale} dir={dir} suppressHydrationWarning>
       <head>
         <style dangerouslySetInnerHTML={{ __html: css }} />
-        {/* Warm up Turnstile (login captcha) — script served same-origin, iframe via CF */}
-        <link rel="preload" as="script" href="/turnstile/v0/api.js" />
-        <link rel="preconnect" href="https://challenges.cloudflare.com" crossOrigin="anonymous" />
         {/* Apply saved theme, or follow the visitor's device automatically — before first paint.
             While following the device (auto), a live listener switches the site when the device theme changes. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: `(function(){try{var mq=window.matchMedia("(prefers-color-scheme: dark)");function apply(){var s=localStorage.getItem("mc-theme");var t=(s==="dark"||s==="light")?s:(mq.matches?"dark":"light");document.documentElement.dataset.theme=t;}apply();mq.addEventListener("change",apply);}catch(e){}})();` }} />

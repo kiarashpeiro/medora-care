@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 export function CaptchaChallenge({ initialCt, refreshSignal = 0 }: { initialCt: string; refreshSignal?: number }) {
-  const [ct, setCt] = useState(initialCt);
+  const [sid, setSid] = useState(initialCt);
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -14,7 +14,7 @@ export function CaptchaChallenge({ initialCt, refreshSignal = 0 }: { initialCt: 
     try {
       const r = await fetch("/api/captcha/new");
       const j = await r.json();
-      if (j.ct) setCt(j.ct);
+      if (j.sid) setSid(j.sid);
     } catch { /* keep old ct */ }
     setRefreshing(false);
   }, []);
@@ -27,10 +27,10 @@ export function CaptchaChallenge({ initialCt, refreshSignal = 0 }: { initialCt: 
 
   return (
     <div>
-      <label className="label" htmlFor={`captchaAnswer-${ct.slice(-6)}`}>کد امنیتی (حروف و اعداد تصویر)</label>
+      <label className="label" htmlFor={`captchaAnswer-${sid.slice(-6)}`}>کد امنیتی (حروف و اعداد تصویر)</label>
       <div className="flex items-center gap-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/api/captcha/svg?ct=${encodeURIComponent(ct)}`} alt="کد امنیتی" className="h-16 w-auto rounded-input border border-borderc" />
+        <img src={`/api/captcha/svg?sid=${encodeURIComponent(sid)}`} alt="کد امنیتی" className="h-16 w-auto rounded-input border border-borderc" />
         <button type="button" onClick={refresh} disabled={refreshing} aria-label="تازه‌سازی کد امنیتی"
           className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-borderc text-muted hover:text-primary">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -38,9 +38,9 @@ export function CaptchaChallenge({ initialCt, refreshSignal = 0 }: { initialCt: 
           </svg>
         </button>
       </div>
-      <input id={`captchaAnswer-${ct.slice(-6)}`} name="captchaAnswer" required inputMode="text" maxLength={6}
+      <input id={`captchaAnswer-${sid.slice(-6)}`} name="captchaAnswer" required inputMode="text" maxLength={6}
         autoComplete="off" placeholder="------" className="input mt-2 !w-36 text-center tracking-[.4em]" dir="ltr" />
-      <input type="hidden" name="captchaCt" value={ct} />
+      <input type="hidden" name="captchaCt" value={sid} />
     </div>
   );
 }

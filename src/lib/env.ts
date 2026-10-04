@@ -5,7 +5,15 @@ function req(name: string, fallback = ""): string {
 
 export const env = {
   get APP_URL() { return req("APP_URL", "http://localhost:3000"); },
-  get APP_SECRET() { return req("APP_SECRET", "insecure-dev-secret"); },
+  get APP_SECRET() {
+    const v = process.env.APP_SECRET;
+    // Fail fast: an insecure fallback in production makes captcha HMACs and
+    // provider callback signatures forgeable.
+    if (!v && process.env.NODE_ENV === "production" && !process.env.MEDORA_ALLOW_INSECURE_SECRET) {
+      throw new Error("APP_SECRET is required in production — set it in .env (see DEPLOY-VPS.md)");
+    }
+    return v ?? "insecure-dev-secret";
+  },
   get DATABASE_URL() { return req("DATABASE_URL"); },
   get ADMIN_EMAIL() { return req("ADMIN_EMAIL"); },
   get ADMIN_PHONE() { return req("ADMIN_PHONE"); },

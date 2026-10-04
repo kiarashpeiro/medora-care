@@ -38,13 +38,15 @@ export async function createOrderFromCart(input: CheckoutInput): Promise<Checkou
   const unavailable = lines.filter((l) => !l.available);
   if (unavailable.length > 0) return { ok: false, error: "OUT_OF_STOCK", detail: unavailable.map((l) => l.name).join("، ") };
 
-  // Coupon validation (server-side)
+  // Coupon validation (server-side) — check against the REAL subtotal so
+  // minOrder coupons aren't wrongly rejected before totals exist.
   let coupon: (CouponLike & { isActive: boolean }) | null = null;
+  const preSubtotal = lines.reduce((a, l) => a + (l.salePrice ?? l.basePrice) * l.quantity, 0);
   if (input.couponCode) {
     const row = await prisma.coupon.findUnique({ where: { code: input.couponCode.trim().toUpperCase() } });
     const eligibility = couponEligibility(
       row ? { ...row, type: row.type as CouponLike["type"], scope: safeJson(row.scope, null) } : null,
-      0, [], []
+      preSubtotal, [], []
     );
     if (!row || !eligibility.eligible) return { ok: false, error: "COUPON_INVALID" };
     coupon = { ...row, type: row.type as CouponLike["type"], scope: safeJson(row.scope, null) };
@@ -148,6 +150,23 @@ export async function createOrderFromCart(input: CheckoutInput): Promise<Checkou
         });
       }
 
+      // Atomic burn of gift-card balance and coupon usage — guarded so a
+      // concurrent order can never double-spend past the available balance.
+      if (giftCard && totals.giftCardDiscount > 0) {
+        const burned = await tx.giftCard.updateMany({
+          where: { id: giftCard.id, balance: { gte: totals.giftCardDiscount } },
+          data: { balance: { decrement: totals.giftCardDiscount } },
+        });
+        if (burned.count !== 1) throw new GiftCardError("gift card balance exhausted");
+      }
+      if (coupon && totals.couponDiscount > 0) {
+        const couponRow = await tx.coupon.findUnique({ where: { code: coupon.code } });
+        if (!couponRow || (couponRow.maxUses !== null && couponRow.usedCount >= couponRow.maxUses)) {
+          throw new CouponError("coupon usage exhausted");
+        }
+        await tx.coupon.update({ where: { id: couponRow.id }, data: { usedCount: { increment: 1 } } });
+      }
+
       const seq = await tx.order.count();
       const address = {
         firstName: input.fields.firstName, lastName: input.fields.lastName,
@@ -199,12 +218,21 @@ export async function createOrderFromCart(input: CheckoutInput): Promise<Checkou
     return { ok: true, orderId: order.id, total: totals.total };
   } catch (e) {
     if (e instanceof StockError) return { ok: false, error: "OUT_OF_STOCK", detail: e.lineName };
+    if (e instanceof GiftCardError) return { ok: false, error: "GIFT_CARD_INVALID" };
+    if (e instanceof CouponError) return { ok: false, error: "COUPON_INVALID" };
     throw e;
   }
 }
 
 class StockError extends Error {
   constructor(public lineName: string) { super(`out of stock: ${lineName}`); }
+}
+
+class GiftCardError extends Error {
+  constructor(msg: string) { super(msg); }
+}
+class CouponError extends Error {
+  constructor(msg: string) { super(msg); }
 }
 
 export async function cancelOrderReleaseStock(orderId: string): Promise<void> {

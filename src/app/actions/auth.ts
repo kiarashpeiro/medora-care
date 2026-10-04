@@ -55,6 +55,8 @@ export async function registerAction(_prev: ActionState | null, formData: FormDa
   if (!ipLimit.allowed) return { error: `تلاش‌های زیاد؛ لطفاً ${ipLimit.retryAfterSec} ثانیه دیگر تلاش کنید` };
   const guard = botGuard(formData);
   if (guard) return guard;
+  const captcha = await captchaGuard(formData);
+  if (captcha) return captcha;
   const phoneRaw = String(formData.get("phone") ?? "");
   const phone = normalizeIranMobile(phoneRaw);
   const email = String(formData.get("email") ?? "").trim().toLowerCase();

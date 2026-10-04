@@ -6,12 +6,12 @@ import { LoginForm } from "./LoginForm";
 export const metadata = { title: "ورود" };
 
 export default async function LoginPage() {
-  const { ct } = issueCaptcha();
+  const { sid } = issueCaptcha();
   const s = await getSettings();
   return (
     <div className="mx-auto max-w-md py-10">
       <MountedBlocks route="login" position="top" />
-      <LoginForm initialCt={ct} />
+      <LoginForm initialCt={sid} />
       <MountedBlocks route="login" position="bottom" />
     </div>
   );

@@ -79,9 +79,14 @@ export async function requireAdmin() {
 }
 
 export function clientIpFromHeaders(h: Headers): string {
-  return (
-    h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    h.get("x-real-ip") ||
-    "0.0.0.0"
-  );
+  // The app is only reachable through our local TLS proxy, which OVERWRITES
+  // (never appends to) X-Forwarded-For with the real socket address. So the
+  // last entry is the only trustworthy value — client-supplied chains are
+  // overwritten and can't spoof anything. Direct loopback = local check.
+  const xff = h.get("x-forwarded-for");
+  if (xff) {
+    const last = xff.split(",").pop()?.trim() || "";
+    return last.replace(/^::ffff:/, "") || "0.0.0.0";
+  }
+  return h.get("x-real-ip") || "0.0.0.0";
 }

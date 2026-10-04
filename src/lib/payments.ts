@@ -123,23 +123,8 @@ export async function finalizeOrderPayment(orderId: string, authority: string, r
       }
     }
 
-    // Record coupon / gift card redemptions (already validated at checkout).
-    if (order.couponCode) {
-      const coupon = await tx.coupon.findUnique({ where: { code: order.couponCode } });
-      if (coupon) {
-        await tx.coupon.update({ where: { id: coupon.id }, data: { usedCount: { increment: 1 } } });
-        await tx.couponRedemption.create({ data: { couponId: coupon.id, orderId: order.id, userId: order.userId } });
-      }
-    }
-    if (order.giftCardCode && order.giftCardDiscount > 0) {
-      const gift = await tx.giftCard.findUnique({ where: { code: order.giftCardCode } });
-      if (gift) {
-        await tx.giftCard.update({ where: { id: gift.id }, data: { balance: { decrement: order.giftCardDiscount } } });
-        await tx.giftCardRedemption.create({
-          data: { giftCardId: gift.id, orderId: order.id, amount: order.giftCardDiscount },
-        });
-      }
-    }
+    // Coupon/gift-card burn happens at ORDER CREATION (guarded transaction in
+    // createOrderFromCart) — NOT here. Burning again at payment would double-spend.
 
     await tx.order.update({
       where: { id: order.id },

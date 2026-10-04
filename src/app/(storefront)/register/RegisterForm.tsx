@@ -3,12 +3,14 @@
 import { useActionState } from "react";
 import { registerAction, verifyPhoneAction, resendOtpAction } from "@/app/actions/auth";
 import { Alert, SubmitButton } from "@/components/FormBits";
+import { CaptchaChallenge } from "@/components/CaptchaChallenge";
 import Link from "next/link";
 
 type Field = { name: string; label: string; type: string; required: boolean };
 
-export function RegisterForm({ fields }: { fields: Field[] }) {
+export function RegisterForm({ fields, initialCt }: { fields: Field[]; initialCt: string }) {
   const [state, action, pending] = useActionState(registerAction, null);
+  const formTs = Date.now();
   const [vState, vAction, vPending] = useActionState(verifyPhoneAction, null);
   const [rState, rAction, rPending] = useActionState(resendOtpAction, null);
 
@@ -58,7 +60,10 @@ export function RegisterForm({ fields }: { fields: Field[] }) {
         <input id="password" name="password" type="password" required autoComplete="new-password" className="input" dir="ltr" />
         <p className="mt-1 text-xs text-muted">حداقل ۸ کاراکتر شامل حروف بزرگ و کوچک انگلیسی، رقم و نماد</p>
       </div>
-      <SubmitButton label="ثبت‌نام" pending={pending} />
+      <CaptchaChallenge initialCt={initialCt} />
+        <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+        <input type="hidden" name="ts" value={formTs} />
+        <SubmitButton label="ثبت‌نام" pending={pending} />
     </form>
   );
 }

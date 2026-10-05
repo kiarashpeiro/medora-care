@@ -9,9 +9,8 @@ import { backupStatus } from "@/lib/backups";
 const NAV = [
   { href: "/admin", label: "پیشخوان", icon: "📊" },
   { href: "/admin/orders", label: "سفارش‌ها", icon: "🧾" },
-  { href: "/admin/products", label: "محصولات", icon: "📦" },
+  { href: "/admin/products", label: "محصولات و انبار", icon: "📦" },
   { href: "/admin/categories", label: "دسته‌بندی، برند و ویژگی‌ها", icon: "🗂" },
-  { href: "/admin/inventory", label: "انبار", icon: "🏬" },
   { href: "/admin/customers", label: "مشتریان", icon: "👥" },
   { href: "/admin/coupons", label: "تخفیف‌ها و کارت هدیه", icon: "🏷" },
   { href: "/admin/pages", label: "صفحات و صفحه‌ساز", icon: "🧩" },

@@ -20,6 +20,15 @@ async function ipUa() {
   return { ip: clientIpFromHeaders(h), userAgent: h.get("user-agent") ?? undefined };
 }
 
+function readExtra(u: { extra: string | null }): Record<string, unknown> {
+  try { return JSON.parse(u.extra ?? "{}") as Record<string, unknown>; } catch { return {}; }
+}
+
+/** An email counts as owned only after the user proved it with an email OTP. */
+function isEmailVerified(u: { extra: string | null }): boolean {
+  return readExtra(u).emailVerified === true;
+}
+
 /** Anti-bot guard: honeypot field + minimum form-fill time. Generic and silent. */
 function botGuard(formData: FormData): ActionState | null {
   if (String(formData.get("website") ?? "")) return { error: "خطا در اعتبارسنجی؛ دوباره تلاش کنید" };
@@ -62,14 +71,12 @@ export async function registerAction(_prev: ActionState | null, formData: FormDa
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
 
-  if (!phone && !email) return { error: "شماره موبایل یا ایمیل الزامی است" };
+  if (!phone) return { error: "شماره موبایل معتبر الزامی است" };
   if (email && !isValidEmail(email)) return { error: "ایمیل نامعتبر است" };
   const pw = passwordSchemaFor(s).safeParse(password);
   if (!pw.success) return { error: pw.error.issues[0].message };
 
-  const existing = phone
-    ? await prisma.user.findFirst({ where: { OR: [{ phone }, ...(email ? [{ email }] : [])] } })
-    : email ? await prisma.user.findFirst({ where: { email } }) : null;
+  const existing = await prisma.user.findFirst({ where: { OR: [{ phone }, ...(email ? [{ email }] : [])] } });
   if (existing) return { error: "این حساب قبلاً ثبت شده است" };
 
   // Admin-configurable customer fields
@@ -88,11 +95,8 @@ export async function registerAction(_prev: ActionState | null, formData: FormDa
     data: { phone, email: email || null, passwordHash: await hashPassword(password), firstName, lastName, extra: JSON.stringify(extra) },
   });
 
-  if (phone) {
-    await issueOtp("VERIFY_PHONE", phone);
-    return { success: "کد تایید پیامک شد", pendingVerify: true, phone };
-  }
-  return { success: "ثبت‌نام انجام شد؛ وارد شوید" };
+  await issueOtp("VERIFY_PHONE", phone);
+  return { success: "کد تایید پیامک شد", pendingVerify: true, phone };
 }
 
 export async function verifyPhoneAction(_prev: ActionState | null, formData: FormData): Promise<ActionState> {
@@ -162,12 +166,37 @@ export async function verifyLoginOtpAction(_prev: ActionState | null, formData: 
     ? await prisma.user.findUnique({ where: { email: identifier } })
     : await prisma.user.findUnique({ where: { phone: identifier } });
   let user = existing;
+  if (user && user.role !== "ADMIN") {
+    if (isEmail && !isEmailVerified(user)) {
+      if (user.phone) {
+        // Another account typed this address without proving it — revoke that claim.
+        await prisma.user.update({ where: { id: user.id }, data: { email: null } });
+        await audit({ actorLabel: identifier, action: "customer.email_claim_revoked", entity: "user", entityId: user.id, ip, userAgent });
+        user = null;
+      } else {
+        // Email-only account: the OTP proves ownership. Rotate the password so
+        // whoever created the account with it can no longer sign in.
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: { passwordHash: await hashPassword(generateToken(32)), extra: JSON.stringify({ ...readExtra(user), emailVerified: true }) },
+        });
+        await destroyAllSessions(user.id);
+      }
+    } else if (!isEmail && !user.isPhoneVerified) {
+      // Unverified registration for this phone: the real owner just proved it.
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { isPhoneVerified: true, passwordHash: await hashPassword(generateToken(32)) },
+      });
+      await destroyAllSessions(user.id);
+    }
+  }
   if (!user) {
     try {
       // Passwordless account: unguessable random hash so password login stays impossible.
       user = await prisma.user.create({
         data: isEmail
-          ? { email: identifier, passwordHash: await hashPassword(generateToken(32)) }
+          ? { email: identifier, passwordHash: await hashPassword(generateToken(32)), extra: JSON.stringify({ emailVerified: true }) }
           : { phone: identifier, isPhoneVerified: true, passwordHash: await hashPassword(generateToken(32)) },
       });
     } catch {
@@ -214,10 +243,14 @@ export async function loginAction(_prev: ActionState | null, formData: FormData)
   if (captcha) return captcha;
 
   const user = await prisma.user.findFirst({ where: { OR: [{ phone: phone ?? "___" }, { email: email ?? "___" }] } });
-  const valid = user && user.isActive && (await verifyPassword(password, user.passwordHash));
-  await prisma.loginAttempt.create({ data: { kind: "LOGIN", identifier, success: Boolean(valid), ip, userAgent } });
+  const passwordOk = Boolean(user && user.isActive && (await verifyPassword(password, user.passwordHash)));
+  const verified = Boolean(user && (user.role === "ADMIN" || user.isPhoneVerified || isEmailVerified(user)));
+  const valid = passwordOk && verified;
+  await prisma.loginAttempt.create({ data: { kind: "LOGIN", identifier, success: valid, ip, userAgent } });
   // Enumeration resistance: same message for unknown user and wrong password.
-  if (!valid) return { error: "اطلاعات ورود نامعتبر است" };
+  if (!passwordOk) return { error: "اطلاعات ورود نامعتبر است" };
+  // Only someone who already knows the password sees this.
+  if (!verified) return { error: "شماره موبایل این حساب هنوز تایید نشده است؛ با «ورود با کد یکبار مصرف» وارد شوید" };
 
   if (user!.role === "ADMIN") {
     await createSession(user!.id, "admin");
@@ -296,6 +329,12 @@ export async function updateProfileAction(_prev: ActionState | null, formData: F
     if (f.required && !val) return { error: "تکمیل تمام فیلدهای الزامی لازم است" };
     if (val) extra[f.name] = val;
   }
+  const emailChanged = (email || null) !== (user.email ?? null);
+  if (email && emailChanged) {
+    const taken = await prisma.user.findFirst({ where: { email, NOT: { id: user.id } }, select: { id: true } });
+    if (taken) return { error: "این ایمیل برای حساب دیگری استفاده شده است" };
+  }
+  if (emailChanged) delete extra.emailVerified;
   await prisma.user.update({
     where: { id: user.id },
     data: { firstName, lastName, email: email || null, extra: JSON.stringify(extra) },
@@ -314,6 +353,8 @@ export async function changeAdminPasswordAction(_prev: ActionState | null, formD
   const pw = passwordSchemaFor(await getSettings()).safeParse(next);
   if (!pw.success) return { error: pw.error.issues[0].message };
   await prisma.user.update({ where: { id: admin.id }, data: { passwordHash: await hashPassword(next) } });
+  await destroyAllSessions(admin.id);
+  await createSession(admin.id, "admin");
   const { ip, userAgent } = await ipUa();
   await audit({ actorId: admin.id, actorLabel: admin.email ?? "admin", action: "admin.password_changed", ip, userAgent });
   return { success: "رمز عبور مدیر تغییر کرد. سایر نشست‌ها باطل شد." };

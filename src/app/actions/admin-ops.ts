@@ -6,7 +6,8 @@ import { requireAdmin, clientIpFromHeaders } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { cancelOrderReleaseStock } from "@/lib/checkout";
+import { changeOrderStatus } from "@/lib/checkout";
+import { redirect } from "next/navigation";
 import { runBackup } from "@/lib/backups";
 import { setSetting, setSettings } from "@/lib/settings";
 
@@ -29,26 +30,27 @@ export async function updateOrderAction(formData: FormData) {
   const order = await prisma.order.findUnique({ where: { id }, include: { items: true } });
   if (!order) return;
 
+  let statusError: string | null = null;
   if (status && status !== order.status) {
-    if (status === "CANCELLED" && order.status !== "CANCELLED") {
-      await cancelOrderReleaseStock(id);
-    } else {
-      await prisma.order.update({ where: { id }, data: { status } });
-      await prisma.orderEvent.create({ data: { orderId: id, type: "STATUS_CHANGE", message: `تغییر وضعیت به: ${status}`, actor: admin.email ?? "admin" } });
+    const res = await changeOrderStatus(id, status, admin.email ?? "admin");
+    if (!res.ok) {
+      statusError = res.error === "OUT_OF_STOCK" ? `OUT_OF_STOCK:${res.detail ?? ""}` : res.error;
+    } else if (res.changed) {
+      await audit({ actorId: admin.id, actorLabel: admin.email ?? "admin", action: "order.status_changed", entity: "order", entityId: id, before: { status: order.status }, after: { status }, ip, userAgent: ua });
       // Purchase confirmed by the admin → email the customer (sent only once).
-      if (status === "PAID" && order.status !== "PAID") {
+      if (status === "PAID" && !order.paidAt) {
         const { sendOrderConfirmation } = await import("@/lib/notifications");
         await sendOrderConfirmation(id).catch((e) => console.error("[order] confirmation email failed", e));
       }
     }
   }
-  if (adminNote !== null) {
+  if (adminNote !== null && adminNote !== (order.adminNote ?? null)) {
     await prisma.order.update({ where: { id }, data: { adminNote } });
     await prisma.orderEvent.create({ data: { orderId: id, type: "NOTE", message: "یادداشت داخلی به‌روزرسانی شد", actor: admin.email ?? "admin" } });
   }
-  await audit({ actorId: admin.id, actorLabel: admin.email ?? "admin", action: "order.status_changed", entity: "order", entityId: id, before: { status: order.status }, after: { status }, ip, userAgent: ua });
   revalidatePath(`/admin/orders/${id}`);
   revalidatePath("/admin/orders");
+  if (statusError) redirect(`/admin/orders/${id}?statusError=${encodeURIComponent(statusError)}`);
 }
 
 export async function saveCouponAction(formData: FormData) {

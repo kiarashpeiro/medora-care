@@ -5,7 +5,8 @@ import { getSessionUser } from "@/lib/auth";
 import { getSettings } from "@/lib/settings";
 import { normalizeIranMobile, isValidIranPostalCode, isValidEmail } from "@/lib/iran";
 import { createOrderFromCart } from "@/lib/checkout";
-import { activePaymentProvider } from "@/lib/payments";
+import { activePaymentProvider, providerKey } from "@/lib/payments";
+import { paymentSettings } from "@/lib/settings";
 import { clearCart } from "@/lib/cart";
 import { audit } from "@/lib/audit";
 import { headers } from "next/headers";
@@ -37,6 +38,9 @@ export async function startCheckoutAction(_prev: CheckoutState | null, formData:
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const fields = parsed.data as Record<string, string>;
+  // Canonical forms so guest orders link to the account at OTP login and per-customer limits hold.
+  if (fields.phone) fields.phone = normalizeIranMobile(fields.phone) ?? fields.phone;
+  if (fields.email) fields.email = fields.email.toLowerCase();
   const shippingMethodId = String(formData.get("shippingMethodId") ?? "");
   const couponCode = String(formData.get("couponCode") ?? "").trim() || undefined;
   const giftCardCode = String(formData.get("giftCardCode") ?? "").trim() || undefined;
@@ -62,8 +66,7 @@ export async function startCheckoutAction(_prev: CheckoutState | null, formData:
   // No real gateway connected (provider=sandbox): skip the payment redirect and
   // hand the order to the seller as a follow-up request. Once a real PSP is
   // configured in settings, checkout goes straight through the gateway instead.
-  const providerMode = String(s["payment.provider"] ?? "sandbox");
-  if (providerMode === "sandbox" || !providerMode) {
+  if (providerKey(paymentSettings(s)) === "sandbox") {
     await prisma.order.update({ where: { id: order.id }, data: { status: "AWAITING_CONTACT" } });
     await prisma.orderEvent.create({ data: { orderId: order.id, type: "STATUS_CHANGE", message: "سفارش برای پیگیری فروشنده ثبت شد (حالت بدون درگاه)", actor: "system" } });
     await clearCart(user?.id ?? null);

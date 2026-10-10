@@ -5,12 +5,14 @@
  * creation is idempotent (idempotencyKey unique constraint).
  */
 import { prisma } from "@/lib/db";
+import type { Prisma } from "@prisma/client";
 import { computeOrderTotals, couponEligibility, type CouponLike } from "@/lib/pricing";
 import { quoteShipping, totalWeightGrams, safeJson } from "@/lib/shipping";
 import { generateOrderNumber } from "@/lib/order-status";
 import { getCartLinesForUser } from "@/lib/cart";
 import { getSettings } from "@/lib/settings";
 import { generateToken } from "@/lib/crypto";
+import { moveOrderStock, stockStateForStatus, RELEASED_STATUSES, InsufficientStockError } from "@/lib/order-stock";
 
 export type CheckoutInput = {
   userId: string | null;
@@ -44,9 +46,12 @@ export async function createOrderFromCart(input: CheckoutInput): Promise<Checkou
   const preSubtotal = lines.reduce((a, l) => a + (l.salePrice ?? l.basePrice) * l.quantity, 0);
   if (input.couponCode) {
     const row = await prisma.coupon.findUnique({ where: { code: input.couponCode.trim().toUpperCase() } });
+    const lineProductIds = lines.map((l) => l.productId);
+    const lineCategoryIds = (await prisma.product.findMany({ where: { id: { in: lineProductIds } }, select: { categoryId: true } }))
+      .map((r) => r.categoryId).filter((c): c is string => Boolean(c));
     const eligibility = couponEligibility(
       row ? { ...row, type: row.type as CouponLike["type"], scope: safeJson(row.scope, null) } : null,
-      preSubtotal, [], []
+      preSubtotal, lineProductIds, lineCategoryIds
     );
     if (!row || !eligibility.eligible) return { ok: false, error: "COUPON_INVALID" };
     coupon = { ...row, type: row.type as CouponLike["type"], scope: safeJson(row.scope, null) };
@@ -66,7 +71,7 @@ export async function createOrderFromCart(input: CheckoutInput): Promise<Checkou
   const quotes = await quoteShipping({
     province: input.fields.province ?? "",
     totalWeightGrams: totalWeightGrams(lines.map((l) => ({ weightGrams: l.weightGrams, quantity: l.quantity }))),
-    orderValue: 0, // precise value computed below; recompute after totals
+    orderValue: preSubtotal, // refined below once discounts are known
   });
   const method = quotes.find((q) => q.methodId === input.shippingMethodId);
   if (!method) return { ok: false, error: "SHIPPING_UNAVAILABLE" };
@@ -159,12 +164,24 @@ export async function createOrderFromCart(input: CheckoutInput): Promise<Checkou
         });
         if (burned.count !== 1) throw new GiftCardError("gift card balance exhausted");
       }
+      let couponId: string | null = null;
       if (coupon && totals.couponDiscount > 0) {
         const couponRow = await tx.coupon.findUnique({ where: { code: coupon.code } });
-        if (!couponRow || (couponRow.maxUses !== null && couponRow.usedCount >= couponRow.maxUses)) {
-          throw new CouponError("coupon usage exhausted");
+        if (!couponRow) throw new CouponError("coupon missing");
+        if (couponRow.perCustomer) {
+          const who = [
+            ...(input.userId ? [{ userId: input.userId }] : []),
+            ...(input.fields.phone ? [{ customerPhone: input.fields.phone }] : []),
+          ];
+          if (who.length > 0) {
+            const usedByCustomer = await tx.order.count({
+              where: { couponCode: couponRow.code, status: { notIn: ["CANCELLED", "REFUNDED"] }, OR: who },
+            });
+            if (usedByCustomer >= couponRow.perCustomer) throw new CouponError("per-customer limit reached");
+          }
         }
-        await tx.coupon.update({ where: { id: couponRow.id }, data: { usedCount: { increment: 1 } } });
+        if (!(await burnCouponUse(tx, couponRow.id))) throw new CouponError("coupon usage exhausted");
+        couponId = couponRow.id;
       }
 
       const seq = await tx.order.count();
@@ -175,7 +192,7 @@ export async function createOrderFromCart(input: CheckoutInput): Promise<Checkou
         recipientName: input.fields.recipientName, recipientPhone: input.fields.recipientPhone,
         companyName: input.fields.companyName, nationalId: input.fields.nationalId,
       };
-      return tx.order.create({
+      const created = await tx.order.create({
         data: {
           number: generateOrderNumber(seq + 1),
           userId: input.userId,
@@ -214,6 +231,14 @@ export async function createOrderFromCart(input: CheckoutInput): Promise<Checkou
           },
         },
       });
+      // Ledger rows tie each burn to its order so cancellation can refund it.
+      if (giftCard && totals.giftCardDiscount > 0) {
+        await tx.giftCardRedemption.create({ data: { giftCardId: giftCard.id, orderId: created.id, amount: totals.giftCardDiscount } });
+      }
+      if (couponId) {
+        await tx.couponRedemption.create({ data: { couponId, orderId: created.id, userId: input.userId } });
+      }
+      return created;
     });
     return { ok: true, orderId: order.id, total: totals.total };
   } catch (e) {
@@ -228,6 +253,12 @@ class StockError extends Error {
   constructor(public lineName: string) { super(`out of stock: ${lineName}`); }
 }
 
+/** One guarded statement: counts a coupon use only while uses remain. */
+export async function burnCouponUse(tx: Prisma.TransactionClient, couponId: string): Promise<boolean> {
+  const bumped = await tx.$executeRaw`UPDATE "Coupon" SET "usedCount" = "usedCount" + 1 WHERE "id" = ${couponId} AND ("maxUses" IS NULL OR "usedCount" < "maxUses")`;
+  return bumped === 1;
+}
+
 class GiftCardError extends Error {
   constructor(msg: string) { super(msg); }
 }
@@ -235,24 +266,57 @@ class CouponError extends Error {
   constructor(msg: string) { super(msg); }
 }
 
-export async function cancelOrderReleaseStock(orderId: string): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } });
-    if (!order || order.status === "PAID") return;
-    for (const item of order.items) {
-      const inv = await tx.inventoryItem.findFirst({
-        where: { productId: item.productId ?? "", variantId: item.variantId ?? "" },
-      });
-      if (inv && inv.reserved >= item.quantity) {
-        await tx.inventoryItem.update({ where: { id: inv.id }, data: { reserved: { decrement: item.quantity } } });
-        await tx.inventoryMovement.create({
-          data: { inventoryId: inv.id, delta: 0, reason: "ORDER_RELEASE", orderId: order.id, note: "order cancelled" },
-        });
+export type StatusChangeResult =
+  | { ok: true; changed: boolean; from?: string }
+  | { ok: false; error: "NOT_FOUND" | "TERMINAL" | "OUT_OF_STOCK"; detail?: string };
+
+/**
+ * The single way to change an order's status. Moves stock through the
+ * order-stock state machine, returns the gift-card balance / coupon use when
+ * an order is cancelled or refunded, and records an order event — all in one
+ * transaction. Cancelled and refunded orders are final.
+ */
+export async function changeOrderStatus(orderId: string, status: string, actor: string, message?: string): Promise<StatusChangeResult> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } });
+      if (!order) return { ok: false as const, error: "NOT_FOUND" as const };
+      if (order.status === status) return { ok: true as const, changed: false };
+      if (RELEASED_STATUSES.has(order.status)) return { ok: false as const, error: "TERMINAL" as const };
+
+      const target = stockStateForStatus(status);
+      await moveOrderStock(tx, order, target);
+
+      if (target === "RELEASED") {
+        const giftRedemptions = await tx.giftCardRedemption.findMany({ where: { orderId } });
+        for (const r of giftRedemptions) {
+          await tx.giftCard.update({ where: { id: r.giftCardId }, data: { balance: { increment: r.amount } } });
+          await tx.giftCardRedemption.delete({ where: { id: r.id } });
+        }
+        const couponRedemptions = await tx.couponRedemption.findMany({ where: { orderId } });
+        for (const r of couponRedemptions) {
+          await tx.coupon.updateMany({ where: { id: r.couponId, usedCount: { gt: 0 } }, data: { usedCount: { decrement: 1 } } });
+          await tx.couponRedemption.delete({ where: { id: r.id } });
+        }
       }
-    }
-    await tx.order.update({ where: { id: orderId }, data: { status: "CANCELLED" } });
-    await tx.orderEvent.create({ data: { orderId, type: "STATUS_CHANGE", message: "سفارش لغو شد (آزادسازی موجودی)", actor: "system" } });
-  });
+
+      await tx.order.update({
+        where: { id: orderId },
+        data: { status, ...(target === "SOLD" && !order.paidAt ? { paidAt: new Date() } : {}) },
+      });
+      await tx.orderEvent.create({
+        data: { orderId, type: "STATUS_CHANGE", message: message ?? `تغییر وضعیت: ${order.status} ← ${status}`, actor },
+      });
+      return { ok: true as const, changed: true, from: order.status };
+    });
+  } catch (e) {
+    if (e instanceof InsufficientStockError) return { ok: false, error: "OUT_OF_STOCK", detail: e.itemName };
+    throw e;
+  }
+}
+
+export async function cancelOrderReleaseStock(orderId: string): Promise<void> {
+  await changeOrderStatus(orderId, "CANCELLED", "system", "سفارش لغو شد (آزادسازی موجودی، بازگشت کارت هدیه/کوپن)");
 }
 
 export async function expireStalePendingOrders(minutes = 120): Promise<number> {

@@ -9,6 +9,9 @@
 import { prisma } from "@/lib/db";
 import { generateToken } from "@/lib/crypto";
 import { paymentSettings, getSettings } from "@/lib/settings";
+import { moveOrderStock } from "@/lib/order-stock";
+
+const PAYABLE_STATUSES = new Set(["PENDING_PAYMENT", "PAYMENT_FAILED", "AWAITING_CONTACT"]);
 
 export type PaymentConfig = Awaited<ReturnType<typeof paymentSettings>>;
 
@@ -23,13 +26,35 @@ export interface PaymentProvider {
   testConnection(): Promise<{ ok: boolean; message: string }>;
 }
 
+/** Normalized provider key; empty means "no gateway" (manual orders). */
+export function providerKey(cfg: { provider?: string | null }): string {
+  return String(cfg.provider ?? "").trim().toLowerCase() || "sandbox";
+}
+
 export function createPaymentProvider(cfg: PaymentConfig): PaymentProvider {
-  switch (cfg.provider) {
+  const key = providerKey(cfg);
+  switch (key) {
     case "zarinpal":
       return new ZarinpalPlaceholder(cfg);
-    default:
+    case "sandbox":
       return new SandboxProvider();
+    default:
+      // Never fall back to the simulator: an unknown key must not settle orders.
+      return new UnsupportedProvider(key);
   }
+}
+
+/** Refuses everything — used for unrecognized provider keys. */
+export class UnsupportedProvider implements PaymentProvider {
+  constructor(readonly key: string) {}
+  async createPayment() { return { ok: false as const, error: `UNSUPPORTED_PROVIDER (${this.key})` }; }
+  async verifyPayment() { return { ok: false as const, error: "UNSUPPORTED_PROVIDER" }; }
+  async testConnection() { return { ok: false, message: `درگاه «${this.key}» پشتیبانی نمی‌شود — مقدار provider را بررسی کنید (sandbox یا zarinpal).` }; }
+}
+
+/** The simulator may only settle payments outside production (or when explicitly allowed). */
+export function sandboxAllowed(): boolean {
+  return process.env.NODE_ENV !== "production" || process.env.MEDORA_ALLOW_SANDBOX === "1";
 }
 
 /**
@@ -49,6 +74,7 @@ export class SandboxProvider implements PaymentProvider {
     };
   }
   async verifyPayment(args: { authority: string; status: string }) {
+    if (!sandboxAllowed()) return { ok: false as const, error: "SANDBOX_DISABLED" };
     if (args.status !== "OK") return { ok: false as const, error: "CANCELLED" };
     return { ok: true as const, ref: `SBX-${args.authority.slice(0, 10).toUpperCase()}` };
   }
@@ -106,22 +132,17 @@ export async function finalizeOrderPayment(orderId: string, authority: string, r
     });
 
     if (order.status === "PAID") return { ok: true, duplicate: true };
-
-    // Convert reserved stock → sold (stock was reserved at order creation).
-    for (const item of order.items) {
-      const inv = await tx.inventoryItem.findFirst({
-        where: { productId: item.productId ?? "", variantId: item.variantId ?? "" },
+    if (!PAYABLE_STATUSES.has(order.status)) {
+      // Money arrived for an order that was already cancelled/expired: keep the
+      // attempt as VERIFIED for the record, flag it for a refund, touch nothing else.
+      await tx.orderEvent.create({
+        data: { orderId: order.id, type: "PAYMENT", message: `پرداخت پس از لغو سفارش دریافت شد (${ref}) — نیاز به بازپرداخت یا بررسی دستی`, actor: "payment-gateway" },
       });
-      if (inv) {
-        await tx.inventoryItem.update({
-          where: { id: inv.id },
-          data: { reserved: { decrement: item.quantity }, quantity: { decrement: item.quantity } },
-        });
-        await tx.inventoryMovement.create({
-          data: { inventoryId: inv.id, delta: -item.quantity, reason: "ORDER_SOLD", orderId: order.id },
-        });
-      }
+      return { ok: false, error: "ORDER_NOT_PAYABLE" };
     }
+
+    // Reserved stock → sold (stock was reserved at order creation).
+    await moveOrderStock(tx, order, "SOLD");
 
     // Coupon/gift-card burn happens at ORDER CREATION (guarded transaction in
     // createOrderFromCart) — NOT here. Burning again at payment would double-spend.

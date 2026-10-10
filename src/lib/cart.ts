@@ -43,6 +43,13 @@ export async function getCartLinesForUser(userId: string | null): Promise<CartLi
 }
 
 export async function addToCart(userId: string | null, productId: string, variantId: string | null, quantity: number) {
+  const product = await prisma.product.findFirst({ where: { id: productId, status: "PUBLISHED" }, select: { id: true } });
+  if (!product) return null;
+  if (variantId) {
+    const variant = await prisma.productVariant.findFirst({ where: { id: variantId, productId, status: "ACTIVE" }, select: { id: true } });
+    if (!variant) return null;
+  }
+  quantity = Number.isFinite(quantity) ? Math.floor(quantity) : 1;
   const cart = await getOrCreateCart(userId);
   // null = base product (no variation). variantId is a real FK to ProductVariant,
   // so "" would violate the constraint; dedupe with findFirst (NULLs aren't unique).

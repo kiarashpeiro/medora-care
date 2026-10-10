@@ -37,6 +37,10 @@ export default async function CheckoutResultPage({
 
   const provider = (await import("@/lib/payments")).activePaymentProvider;
   const p = await provider();
+  if (p.key !== attempt.provider) {
+    await markPaymentFailed(order.id, authority, "provider_mismatch");
+    return <Result ok={false} title="تایید پرداخت ناموفق بود" message="درگاه این تراکنش دیگر فعال نیست. در صورت کسر وجه با پشتیبانی تماس بگیرید." />;
+  }
   const verification = await p.verifyPayment({ authority, status: sp.status });
   if (!verification.ok) {
     await markPaymentFailed(order.id, authority, verification.error);
@@ -44,6 +48,9 @@ export default async function CheckoutResultPage({
   }
 
   const result = await finalizeOrderPayment(order.id, authority, verification.ref, { verifiedAt: new Date() });
+  if (!result.ok && result.error === "ORDER_NOT_PAYABLE") {
+    return <Result ok={false} title="سفارش قبلاً لغو شده بود" message={`پرداخت شما (کد پیگیری ${verification.ref}) دریافت شد اما سفارش ${order.number} پیش‌تر لغو شده بود. همکاران ما برای بازپرداخت با شما تماس می‌گیرند.`} />;
+  }
   if (!result.ok && !result.duplicate) {
     return <Result ok={false} title="خطا در ثبت سفارش" message="پرداخت تایید شد اما ثبت نهایی با خطا مواجه شد. با پشتیبانی تماس بگیرید." />;
   }

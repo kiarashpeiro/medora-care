@@ -60,7 +60,7 @@ export function RegisterForm({ fields, initialCt }: { fields: Field[]; initialCt
         <input id="password" name="password" type="password" required autoComplete="new-password" className="input" dir="ltr" />
         <p className="mt-1 text-xs text-muted">حداقل ۸ کاراکتر شامل حروف بزرگ و کوچک انگلیسی، رقم و نماد</p>
       </div>
-      <CaptchaChallenge initialCt={initialCt} />
+      <CaptchaChallenge initialCt={initialCt} refreshKey={state} />
         <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         <input type="hidden" name="ts" value={formTs} />
         <SubmitButton label="ثبت‌نام" pending={pending} />

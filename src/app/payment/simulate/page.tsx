@@ -1,5 +1,7 @@
 import { formatMoney } from "@/lib/money";
 import { getSettings } from "@/lib/settings";
+import { notFound } from "next/navigation";
+import { sandboxAllowed } from "@/lib/payments";
 
 export const metadata = { title: "درگاه پرداخت (شبیه‌سازی)" };
 
@@ -13,6 +15,7 @@ export default async function PaymentSimulatePage({
 }: {
   searchParams: Promise<{ authority?: string; amount?: string; order?: string }>;
 }) {
+  if (!sandboxAllowed()) notFound();
   const sp = await searchParams;
   const s = await getSettings();
   const amount = formatMoney(Number(sp.amount ?? 0), {

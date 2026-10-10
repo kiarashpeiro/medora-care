@@ -20,7 +20,7 @@ export function ForgotForm({ initialCt }: { initialCt: string }) {
           <label className="label" htmlFor="phone">شماره موبایل ثبت‌شده</label>
           <input id="phone" name="phone" required inputMode="tel" placeholder="09xxxxxxxxx" className="input" dir="ltr" defaultValue={showReset ? state?.phone : ""} />
         </div>
-        {!showReset && <CaptchaChallenge initialCt={initialCt} />}
+        {!showReset && <CaptchaChallenge initialCt={initialCt} refreshKey={state} />}
         <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         <input type="hidden" name="ts" value={formTs} />
         {!showReset && <SubmitButton label="ارسال کد بازیابی" pending={pending} />}

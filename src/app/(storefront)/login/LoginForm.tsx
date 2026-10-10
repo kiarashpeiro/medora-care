@@ -22,7 +22,7 @@ export function LoginForm({ initialCt }: { initialCt: string }) {
           <label className="label" htmlFor="password">رمز عبور</label>
           <input id="password" name="password" type="password" required autoComplete="current-password" className="input" dir="ltr" />
         </div>
-        <CaptchaChallenge initialCt={initialCt} />
+        <CaptchaChallenge initialCt={initialCt} refreshKey={state} />
         <input type="text" name="website" value="" className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
         <input type="hidden" name="ts" value={formTs} />
         <SubmitButton label="ورود" pending={pending} />

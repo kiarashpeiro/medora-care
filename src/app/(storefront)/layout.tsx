@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
-import { issueCaptcha } from "@/lib/captcha";
 import { Header } from "@/components/storefront/Header";
 import { Footer } from "@/components/storefront/Footer";
 import { OtpLoginModal } from "@/components/storefront/OtpLoginModal";
@@ -39,7 +38,7 @@ export default async function StorefrontLayout({ children }: { children: React.R
       <Header />
       <main className="container-site flex-1 py-6">{children}</main>
       <Footer />
-      <OtpLoginModal initialCt={issueCaptcha().sid} />
+      <OtpLoginModal />
       <CookieConsent />
     </>
   );

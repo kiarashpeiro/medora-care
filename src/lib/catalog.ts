@@ -65,7 +65,10 @@ export async function getCartLines(cartId: string): Promise<CartLine[]> {
     if (!p || p.status !== "PUBLISHED") continue;
     const inv = stock.get(`${p.id}|${item.variant?.id ?? ""}`);
     const free = inv ? inv.quantity - inv.reserved : 0;
-    const available = free >= item.quantity;
+    const variantActive = !item.variant || item.variant.status === "ACTIVE";
+    const available = variantActive && free >= item.quantity;
+    // A variant with its own price is sold at that price (as the product page shows it).
+    const ownPrice = item.variant?.price != null;
     lines.push({
       itemId: item.id,
       productId: p.id,
@@ -74,11 +77,11 @@ export async function getCartLines(cartId: string): Promise<CartLine[]> {
       name: p.name,
       variantLabel: item.variant ? safeJson<{ name: string; value: string }[]>(item.variant.options, []).map((o) => o.value).join(" / ") : undefined,
       image: (item.variant?.product ?? p).images[0]?.url ?? null,
-      basePrice: p.price,
-      salePrice: item.variant?.salePrice ?? p.salePrice ?? null,
+      basePrice: ownPrice ? item.variant!.price! : p.price,
+      salePrice: ownPrice ? item.variant!.salePrice ?? null : item.variant?.salePrice ?? p.salePrice ?? null,
       quantity: item.quantity,
       available,
-      maxQuantity: Math.max(0, free),
+      maxQuantity: variantActive ? Math.max(0, free) : 0,
       weightGrams: item.variant?.weightGrams ?? p.weightGrams,
     });
   }

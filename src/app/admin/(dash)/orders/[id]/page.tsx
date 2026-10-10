@@ -6,8 +6,9 @@ import { formatMoney } from "@/lib/money";
 import { updateOrderAction } from "@/app/actions/admin-ops";
 import { safeJson } from "@/lib/shipping";
 
-export default async function AdminOrderDetail({ params }: { params: Promise<{ id: string }> }) {
+export default async function AdminOrderDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ statusError?: string }> }) {
   const { id } = await params;
+  const { statusError } = await searchParams;
   const order = await prisma.order.findUnique({
     where: { id },
     include: { items: true, events: { orderBy: { createdAt: "asc" } }, payments: { orderBy: { createdAt: "asc" } }, user: true },
@@ -83,7 +84,17 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
           <form action={updateOrderAction} className="card space-y-3 p-4">
             <input type="hidden" name="id" value={order.id} />
             <h2 className="font-bold">تغییر وضعیت</h2>
-            <select name="status" defaultValue={order.status} className="input">
+            {statusError && (
+              <p role="alert" className="rounded-btn bg-danger/10 p-2 text-xs text-danger">
+                {statusError === "TERMINAL" ? "سفارش لغوشده یا بازپرداخت‌شده قابل تغییر وضعیت نیست."
+                  : statusError.startsWith("OUT_OF_STOCK") ? `موجودی کافی نیست: ${statusError.slice(13)}`
+                  : "تغییر وضعیت انجام نشد."}
+              </p>
+            )}
+            {(order.status === "CANCELLED" || order.status === "REFUNDED") && (
+              <p className="text-xs text-muted">این سفارش نهایی شده است؛ فقط یادداشت داخلی قابل ویرایش است.</p>
+            )}
+            <select name="status" defaultValue={order.status} className="input" disabled={order.status === "CANCELLED" || order.status === "REFUNDED"}>
               {DEFAULT_ORDER_STATUSES.map((st) => <option key={st.key} value={st.key}>{st.label}</option>)}
             </select>
             <div>
